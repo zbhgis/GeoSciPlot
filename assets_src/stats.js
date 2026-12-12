@@ -98,13 +98,20 @@
     .map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
   /* 屏蔽色：全部色族罗列、按需整族屏蔽（白/黑/灰/红/橙/黄/绿/青/蓝/紫/粉）。
      命中屏蔽族的色不参与两张颜色卡统计；localStorage 记忆（存族名数组，
-     兼容旧版 {fams,hexes} 形状——hex 屏蔽已随拾色器移除，读取时丢弃） */
+     兼容旧版 {fams,hexes} 形状——hex 屏蔽已随拾色器移除，读取时丢弃）。
+     首次访问默认屏蔽无彩色阶（白/黑/灰）：全站 90% 以上首主色是白，不屏蔽时
+     颜色卡只剩一片白；用户点过任意按钮后即以 localStorage 为准（含全部取消）。 */
+  const DEFAULT_BL = ["白", "黑", "灰"];
   const BL = { fams: [] };
   try {
-    const saved = JSON.parse(localStorage.getItem("gsp-st-bl") || "[]");
-    const arr = Array.isArray(saved) ? saved : (saved.fams || []);
-    arr.forEach((f) => { if (typeof f === "string" && FAM_SWATCH[f]) BL.fams.push(f); });
-  } catch (e) {}
+    const raw = localStorage.getItem("gsp-st-bl");
+    if (raw === null) BL.fams = DEFAULT_BL.slice();
+    else {
+      const saved = JSON.parse(raw);
+      const arr = Array.isArray(saved) ? saved : (saved.fams || []);
+      arr.forEach((f) => { if (typeof f === "string" && FAM_SWATCH[f]) BL.fams.push(f); });
+    }
+  } catch (e) { BL.fams = DEFAULT_BL.slice(); }
   const blSave = () => {
     try { localStorage.setItem("gsp-st-bl", JSON.stringify(BL.fams)); } catch (e) {}
   };
@@ -114,6 +121,10 @@
     const [r, g, b] = rgb.map((v) => v / 255);
     const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
     const l = (mx + mn) / 2;
+    /* 绝对色差兜底：HSL 的 s = d/(1-|2l-1|) 在 l→1 时分母趋近 0，
+       #FFFFFE 这类肉眼纯白会被算出 s≈1、再按色相误判成「黄」/「红」/「青」。
+       最大通道差 ≤ 10/255 一律先按无彩色阶处理（2026-12 实测踩到）。 */
+    if (d * 255 <= 10) return l >= 0.85 ? "白" : l <= 0.2 ? "黑" : "灰";
     const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
     if (s < 0.14) return l >= 0.85 ? "白" : l <= 0.2 ? "黑" : "灰";   // 无彩：黑/灰/白
     let h = mx === r ? 60 * (((g - b) / d) % 6)
@@ -139,18 +150,18 @@
         const rgb = hex2rgb(hx);
         if (isBlocked(rgb)) continue;          // 命中屏蔽色：落到该图下一主色
         const f = colorFamily(rgb);
-        const o = fams[f] || (fams[f] = { n: 0, r: 0, g: 0, b: 0 });
-        o.n++; o.r += rgb[0]; o.g += rgb[1]; o.b += rgb[2];
+        fams[f] = (fams[f] || 0) + 1;
         hit = true;
         break;                                 // 每图只归一族（第一未屏蔽主色）
       }
       if (!hit) cs.length ? allBlocked++ : noColor++;
     });
-    /* 图例色 = 族内成员色均值；段色直接用真实色，不走调色板 */
-    let rows = Object.keys(fams).map((k) => {
-      const o = fams[k];
-      return { k, n: o.n, c: rgb2hex(o.r / o.n, o.g / o.n, o.b / o.n) };
-    }).sort((a, b) => b.n - a.n || a.k.localeCompare(b.k));
+    /* 段色/图例色 = 色族代表色（FAM_SWATCH，与上方屏蔽按钮同源）。
+       不用成员均值：浅色成员会把整族拉淡（实测蓝→#8da0b6 灰蓝、
+       青→#e2f1f5、黄/红→#fffffe 近白），环形图与图例、按钮对不上。 */
+    let rows = Object.keys(fams)
+      .map((k) => ({ k, n: fams[k], c: FAM_SWATCH[k] }))
+      .sort((a, b) => b.n - a.n || a.k.localeCompare(b.k));
     /* 超过 6 族时合并长尾为「其他」（灰阶），中心合计仍是全量口径 */
     const nTypes = rows.length;
     if (rows.length > 6) {
