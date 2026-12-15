@@ -90,6 +90,16 @@ def nav_html(cfg: dict, up: str = "", active: str = "") -> str:
               'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
               '<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/>'
               '<path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>')
+    # 工具箱入口：lucide wrench，与主站「工具」下拉首项同款
+    ico_tools = ('<svg class="mnav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" '
+                 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+                 '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94'
+                 'l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>')
+    # GeoSciPlot 自身入口：方框 + 圆点 + 山形，与主站「工具」下拉同款图标
+    ico_geosci = ('<svg class="mnav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" '
+                  'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+                  '<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/>'
+                  '<path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>')
     ico_menu = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" '
                 'stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>')
     brand = esc(cfg.get("title") or "GeoSciPlot")
@@ -107,7 +117,7 @@ def nav_html(cfg: dict, up: str = "", active: str = "") -> str:
         ST_ATTR=st_attr, AB_ATTR=ab_attr, GD_ATTR=gd_attr,
         ICO_PALETTE=ICO_PALETTE, ICO_GUIDE=ICO_GUIDE, ICO_STAT=ico_stat,
         ICO_ABOUT=ico_about, ICO_CARET=ico_caret, ICO_GLOBE=ico_globe,
-        ICO_MB=ico_mb, ICO_MENU=ico_menu,
+        ICO_MB=ico_mb, ICO_MENU=ico_menu, ICO_TOOLS=ico_tools, ICO_GEOSCI=ico_geosci,
     )
 
 
