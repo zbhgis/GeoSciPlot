@@ -24,8 +24,8 @@
   const state = { scope: "*", style: "*", ar: "*", from: "", to: "" };
 
   /* 分类调色板（暗色亮色各一档，与站点 token 同源）：环形图 / hero 顶条 / 词云共用 */
-  const PAL = [["#58a6ff", "#0969da"], ["#3fb950", "#1a7f37"], ["#a371f7", "#8250df"],
-    ["#f0883e", "#bc4c00"], ["#db61a2", "#a2306e"], ["#39c5cf", "#0a7c84"]];
+  const PAL = [["#df5235", "#c9482e"], ["#6fa98a", "#3b7d5c"], ["#a48ac2", "#7553a0"],
+    ["#e0a458", "#a8661f"], ["#c98a9b", "#9a4c61"], ["#7f9aa8", "#426b7d"]];
   const isLight = () => document.documentElement.getAttribute("data-theme") === "light";
   const col = (i) => PAL[i % PAL.length][isLight() ? 1 : 0];
   /* 色族集合与代表色（与页面屏蔽按钮一一对应；localStorage 恢复时校验族名） */

@@ -331,6 +331,7 @@ def build_index(cfg: dict, items: list[dict], img_base: str) -> str:
                 'stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
                 '<path d="M6 3l5 5-5 5"/></svg>')
     body = f"""<header class="site">
+  <p class="kicker">TOOLS · GEOSCIPLOT</p>
   <h1><img class="logo" src="assets/logo-sm.png?v={asset_ver('logo-sm.png')}" alt="GeoSciPlot logo">{esc(cfg['title'])}</h1>
   <a class="gh-note" href="https://github.com/{esc(cfg.get('owner') or 'OWNER')}/{esc(cfg['repo'])}" rel="noopener" target="_blank" title="在 GitHub 查看图片源文件">{ghsvg}<span>图片存储于 <b>GitHub</b>，访问需具备 GitHub 访问能力（点此查看仓库）</span></a>
   <p class="lede">{esc(cfg['lede'])}</p>
@@ -631,7 +632,7 @@ def build_search_page(cfg: dict, items: list[dict]) -> str:
     结果行由 gallery.js 在客户端渲染（数据来自 gallery-data.js），
     缩略图与网格卡片一样走逐源降级；结果链接经 data-up 前缀回详情页。"""
     body = f"""<header class="site">
-  <p class="kicker">GEOSCIPILOT · SEARCH</p>
+  <p class="kicker">GEOSCIPLOT · SEARCH</p>
   <h1 class="spage-title">全站搜索</h1>
   <p class="lede">检索全部 {len(items)} 张图的 id / DOI / 标签 / 上传日期；多个词用空格分隔（需同时命中）。</p>
 </header>
@@ -655,7 +656,7 @@ def build_colorlab_page(cfg: dict, items: list[dict]) -> str:
     检查配色对色觉障碍读者是否可辨。
     交互逻辑在 assets_src/color-lab.js（构建期原样拷贝进 site/assets/）。"""
     body = f"""<header class="site">
-  <p class="kicker">GEOSCIPILOT · COLOR LAB</p>
+  <p class="kicker">GEOSCIPLOT · COLOR LAB</p>
   <h1 class="spage-title">色彩实验</h1>
   <p class="lede">框选统计主色、替换指定颜色、叠加色觉模拟——全部在浏览器本地完成，可下载结果图。</p>
 </header>
@@ -704,7 +705,7 @@ def build_colorlab_page(cfg: dict, items: list[dict]) -> str:
     <section>
       <h3>替换颜色</h3>
       <div class="cl-row"><label>目标色</label><span class="cl-target"><span class="cl-chip" id="cl-target-chip"></span><span class="mono" id="cl-target-hex">未选择</span></span></div>
-      <div class="cl-row"><label>新颜色</label><input type="color" id="cl-newcolor" value="#58a6ff"></div>
+      <div class="cl-row"><label>新颜色</label><input type="color" id="cl-newcolor" value="#df5235"></div>
       <div class="cl-row"><label>容差</label><input type="range" id="cl-tol" min="0" max="150" value="60"><span class="mono" id="cl-tolval">60</span></div>
       <div class="cl-row"><label>范围</label><select id="cl-scope"><option value="sel">框选区域</option><option value="all">整张图</option></select></div>
       <div class="cl-actions"><button id="cl-replace" class="cl-btn cl-primary" type="button" disabled>替换颜色</button></div>
@@ -757,7 +758,7 @@ def build_stats_page(cfg: dict, items: list[dict]) -> str:
         f'<i style="background:{c}"></i>{n}</button>'
         for n, c in st_fams)
     body = f"""<header class="site">
-  <p class="kicker">GEOSCIPILOT · STATS</p>
+  <p class="kicker">GEOSCIPLOT · STATS</p>
   <h1 class="spage-title">全站统计</h1>
 </header>
 
@@ -817,7 +818,7 @@ def build_stats_page(cfg: dict, items: list[dict]) -> str:
 def render_about_page(cfg: dict, doc: str) -> str:
     """关于本站页：页头 + about-body prose。正文由 build_site.py 读取并渲染。"""
     body = f"""<header class="site">
-  <p class="kicker">GEOSCIPILOT · ABOUT</p>
+  <p class="kicker">GEOSCIPLOT · ABOUT</p>
   <h1 class="spage-title">关于本站</h1>
 </header>
 <div class="about-wrap">

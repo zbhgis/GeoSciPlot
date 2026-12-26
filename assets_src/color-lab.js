@@ -382,7 +382,7 @@
     zctx.imageSmoothingEnabled = zoomScale < 1;   // 放大看细节时保留原始像素感
     zctx.drawImage(displaySrc(), 0, 0, w, h);
     if (sel) {
-      var accent = "#58a6ff";
+      var accent = "#df5235";
       try {
         var av = getComputedStyle(document.documentElement).getPropertyValue("--accent");
         if (av) accent = av.trim();
@@ -392,7 +392,7 @@
       zctx.strokeStyle = accent;
       zctx.lineWidth = 2;
       zctx.strokeRect(sel.x * zoomScale, sel.y * zoomScale, sel.w * zoomScale, sel.h * zoomScale);
-      zctx.fillStyle = "rgba(88,166,255,.12)";
+      zctx.fillStyle = "rgba(223,82,53,.14)";
       zctx.fillRect(sel.x * zoomScale, sel.y * zoomScale, sel.w * zoomScale, sel.h * zoomScale);
     }
     $("cl-zoom-pct").textContent = Math.round(zoomScale * 100) + "%";
