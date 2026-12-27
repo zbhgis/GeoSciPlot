@@ -13,6 +13,20 @@ from urllib.parse import quote
 
 from site_common import PAGE_SIZE, ROOT, SITE_URL, asset_ver, doi_bare, esc
 
+# 五站统一图谱清单：@id / name / url 与各站 WebSite 节点一一对应
+SITE_NETWORK = [
+    {"@type": "WebSite", "@id": "https://www.zbhgis.com/#website",
+     "name": "浩瀚地学", "url": "https://www.zbhgis.com/"},
+    {"@type": "WebSite", "@id": "https://geosciplot.zbhgis.com/#website",
+     "name": "GeoSciPlot", "url": "https://geosciplot.zbhgis.com/"},
+    {"@type": "WebSite", "@id": "https://macrobiodiv.zbhgis.com/#website",
+     "name": "MacroBiodiv", "url": "https://macrobiodiv.zbhgis.com/"},
+    {"@type": "WebSite", "@id": "https://article.zbhgis.com/#website",
+     "name": "浩瀚地学 · 文章", "url": "https://article.zbhgis.com/"},
+    {"@type": "WebSite", "@id": "https://works.zbhgis.com/#website",
+     "name": "HAN — Work", "url": "https://works.zbhgis.com/"},
+]
+
 # 作者实体：与主站 /about 的 Person 共用同一 @id、URL 与 sameAs，把子域内容归因到
 # 同一作者（E-E-A-T / GEO）。站点是品牌，publisher 仍用 Organization。
 AUTHOR_LD = {
@@ -29,6 +43,7 @@ AUTHOR_LD = {
     ],
     "sameAs": ["https://github.com/zbhgis", "https://zbhgis.github.io",
                "https://zbhgis.blog.csdn.net"],
+    "owns": SITE_NETWORK,
 }
 
 
@@ -413,12 +428,15 @@ def build_index(cfg: dict, items: list[dict], img_base: str) -> str:
     website_ld = ld_json({
         "@context": "https://schema.org",
         "@type": "WebSite",
-        "name": "geosciplot",
+        "@id": SITE_URL + "/#website",
+        "name": cfg.get("title", "GeoSciPlot"),
         "alternateName": "地学科研绘图参考图库",
         "url": SITE_URL,
         "description": cfg["lede"],
         "inLanguage": "zh-CN",
-        # 站点品牌归 Organization，作者归到家主站同一 Person 实体（跨域实体图谱）
+        # 站点隶属主站五站网络；publisher 挂主站同一 Person（含 owns 五站清单）
+        "isPartOf": {"@type": "WebSite", "@id": "https://www.zbhgis.com/#website",
+                     "name": "浩瀚地学", "url": "https://www.zbhgis.com/"},
         "publisher": AUTHOR_LD,
         # SearchAction：/search/ 支持 id/DOI/标签检索（?q= 预填，gallery.js L207），
         # 声明后引擎可把站内检索挂进结果（MacroBiodiv 首页同款）
@@ -434,16 +452,18 @@ def build_index(cfg: dict, items: list[dict], img_base: str) -> str:
     col_ld = ld_json({
         "@context": "https://schema.org",
         "@type": "CollectionPage",
+        "@id": SITE_URL + "/#page",
         "name": "全部图片",
         "description": cfg["lede"],
         "url": SITE_URL + "/",
         "inLanguage": "zh-CN",
-        "isPartOf": {"@type": "WebSite", "name": cfg.get("title", "GeoSciPlot"),
-                     "url": SITE_URL + "/"},
+        "isPartOf": {"@type": "WebSite", "@id": SITE_URL + "/#website",
+                     "name": cfg.get("title", "GeoSciPlot"), "url": SITE_URL + "/"},
         # itemListElement 是 ItemList 的属性；CollectionPage 通过 hasPart 挂清单，
         # 引擎才能把「这个页面聚合了哪些图」当成一个整体实体读取
         "hasPart": {
             "@type": "ItemList",
+            "name": "全部图片",
             "numberOfItems": len(items),
             "itemListElement": [
                 {"@type": "ListItem", "position": i + 1,
@@ -580,7 +600,7 @@ def build_detail(cfg: dict, items: list[dict], idx: int, abs_base: str) -> str:
     added = str(it.get("added") or "")
     desc_parts = [t for t in [" · ".join(scope + style), added, f"图 {it['id']}"] if t]
     detail_desc = (" · ".join(desc_parts) + f" · DOI: {doi_bare(it.get('doi'))}" if it.get("doi") else " · ".join(desc_parts)) or cfg["lede"]
-    image_ld = ld_json({
+    image_obj = {
         "@context": "https://schema.org",
         "@type": "ImageObject",
         "@id": f"{SITE_URL}/{it['id']}/#image",
@@ -596,7 +616,15 @@ def build_detail(cfg: dict, items: list[dict], idx: int, abs_base: str) -> str:
         "author": AUTHOR_LD,
         "publisher": {"@type": "Organization", "name": cfg.get("title", "GeoSciPlot"),
                       "url": SITE_URL},
-    })
+    }
+    # DOI → isBasedOn / creditText：明确图件取自原论文，版权归原论文作者与出版方，
+    # 避免把收录整理者误当成图表原作者（比只写 author 更符合学术图片语义）
+    if doi:
+        doi_link = (doi if re.match(r"^https?://", doi, re.I)
+                    else f"https://doi.org/{doi}")
+        image_obj["isBasedOn"] = doi_link
+        image_obj["creditText"] = f"图表引自原论文（{doi_link}）；版权归原论文作者与出版方所有"
+    image_ld = ld_json(image_obj)
     # 详情页 title 语义优先：标签（主题 · 类型）打头，末尾带图 id。
     # 仅用标签会大量撞标题（同主题同类型的图很多），id 让每条 title 唯一。
     title_text = (f"{sem} · 图 {it['id']} · 地学科研绘图参考" if sem
@@ -629,8 +657,8 @@ def build_detail(cfg: dict, items: list[dict], idx: int, abs_base: str) -> str:
         "name": h1_text,
         "description": detail_desc,
         "inLanguage": "zh-CN",
-        "isPartOf": {"@type": "WebSite", "name": cfg.get("title", "GeoSciPlot"),
-                     "url": SITE_URL + "/"},
+        "isPartOf": {"@type": "WebSite", "@id": SITE_URL + "/#website",
+                     "name": cfg.get("title", "GeoSciPlot"), "url": SITE_URL + "/"},
         "mainEntity": {"@type": "ImageObject", "@id": f"{SITE_URL}/{it['id']}/#image"},
         "publisher": {"@type": "Organization", "name": cfg.get("title", "GeoSciPlot"),
                       "url": SITE_URL},
@@ -889,8 +917,8 @@ def render_about_page(cfg: dict, doc: str) -> str:
         "description": "关于 GeoSciPlot：站点定位、数据来源、图片版权与引用说明。",
         "inLanguage": "zh-CN",
         "mainEntity": AUTHOR_LD,
-        "isPartOf": {"@type": "WebSite", "name": cfg.get("title", "GeoSciPlot"),
-                     "url": SITE_URL + "/"},
+        "isPartOf": {"@type": "WebSite", "@id": SITE_URL + "/#website",
+                     "name": cfg.get("title", "GeoSciPlot"), "url": SITE_URL + "/"},
     })
     head = '<script type="application/ld+json">' + about_ld + "</script>"
     return page_shell(cfg, "关于本站", body, depth=1,
@@ -971,13 +999,18 @@ def render_guide_article(cfg: dict, posts: list[dict], i: int) -> str:
     url = SITE_URL + f"/guide/{p['slug']}/"
     ld = {
         "@context": "https://schema.org", "@type": "BlogPosting",
+        "@id": url + "#article",
         "headline": p["title"],
         "description": p["summary"],
         "datePublished": p["date"],
         "dateModified": p["date"],
         "inLanguage": "zh-CN",
         "url": url,
-        "mainEntityOfPage": {"@type": "WebPage", "@id": url},
+        "mainEntityOfPage": {
+            "@type": "WebPage", "@id": url,
+            "isPartOf": {"@type": "WebSite", "@id": SITE_URL + "/#website",
+                         "name": cfg.get("title", "GeoSciPlot"), "url": SITE_URL + "/"},
+        },
         "image": p["og_image"] or SITE_URL + "/assets/logo.png",
         # 作者用主站同一 Person 实体（url + sameAs），把子域长文归因到同一作者；
         # publisher 仍是站点品牌，founder 指向该 Person，形成 Organization→Person 图谱
@@ -985,8 +1018,8 @@ def render_guide_article(cfg: dict, posts: list[dict], i: int) -> str:
         "publisher": {"@type": "Organization", "name": "GeoSciPlot", "url": SITE_URL,
                       "logo": {"@type": "ImageObject", "url": SITE_URL + "/assets/logo.png"},
                       "founder": AUTHOR_LD},
-        "isPartOf": {"@type": "WebSite", "name": cfg.get("title", "GeoSciPlot"),
-                     "url": SITE_URL + "/"},
+        "isPartOf": {"@type": "WebSite", "@id": SITE_URL + "/#website",
+                     "name": cfg.get("title", "GeoSciPlot"), "url": SITE_URL + "/"},
         "articleSection": "制图经验",
         "keywords": "地图投影, 科研绘图, Python, Cartopy, Spilhaus, Orthographic",
     }
@@ -1043,13 +1076,18 @@ def render_guide_list(cfg: dict, posts: list[dict]) -> str:
 <div class="wk-groups">{sections}</div>"""
     col_ld = {
         "@context": "https://schema.org", "@type": "CollectionPage",
+        "@id": SITE_URL + "/guide/",
         "name": "制图经验",
         "description": "个人科研制图过程中的一些经验整理",
         "url": SITE_URL + "/guide/",
         "inLanguage": "zh-CN",
+        "isPartOf": {"@type": "WebSite", "@id": SITE_URL + "/#website",
+                     "name": cfg.get("title", "GeoSciPlot"), "url": SITE_URL + "/"},
         "hasPart": {
             "@type": "ItemList",
+            "name": "制图经验",
             "numberOfItems": len(posts),
+            "itemListOrder": "https://schema.org/ItemListOrderDescending",
             "itemListElement": [
                 {"@type": "ListItem", "position": i + 1, "name": p["title"],
                  "url": SITE_URL + f"/guide/{p['slug']}/"}

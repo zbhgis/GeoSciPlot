@@ -352,16 +352,31 @@ def build_seo_files(cfg: dict, items: list[dict], sources: list[dict], active: i
                     guide_posts: list[dict] | None = None) -> None:
     """生成 robots.txt / sitemap.xml / llms.txt —— 图库站的 SEO/GEO 三件套。"""
     nl = chr(10)
-    # AI 爬虫白名单与 MacroBiodiv / 主站同一份清单（允许产出引用的 AI 引擎抓取），
-    # 另补中文搜索引擎抓取端（本站受众在中文侧）
-    ai_bots = ["GPTBot", "ChatGPT-User", "OAI-SearchBot", "ClaudeBot", "Claude-Web",
-               "Claude-SearchBot", "PerplexityBot", "Perplexity-User", "Google-Extended",
-               "CCBot", "Meta-ExternalAgent", "FacebookBot", "Applebot", "Applebot-Extended",
-               "Amazonbot", "DuckAssistBot", "Bytespider", "PetalBot",
-               "Omgilibot", "YouBot", "Diffbot", "Bytedance"]
-    cn_engines = ["Baiduspider", "360Spider", "YisouSpider"]
-    parts = ["User-Agent: *", "Allow: /", "Disallow: /api/", ""]
+    # AI 爬虫白名单与主站 / MacroBiodiv / 文章站 / works 同一份完整清单
+    ai_bots = [
+        "GPTBot", "ChatGPT-User", "Claude-Web", "ClaudeBot", "Claude-SearchBot",
+        "Claude-User", "CCBot", "PerplexityBot", "Google-Extended",
+        "Google-CloudVertexBot", "OAI-SearchBot", "Meta-ExternalAgent",
+        "Meta-ExternalFetcher", "Applebot-Extended", "Amazonbot", "DuckAssistBot",
+        "Bytespider", "Applebot", "PetalBot", "FacebookBot", "Perplexity-User",
+        "Omgilibot", "YouBot", "Diffbot", "Bytedance", "TencentBot", "PanguBot",
+        "KimiBot", "MoonshotBot", "Kimi-SearchBot", "Kimi-User", "Kimi-Agent",
+        "MistralAI-User", "MistralAI-Index", "MistralAI-Training", "AI2Bot",
+        "cohere-ai",
+    ]
+    # 中文搜索引擎与主站 / 文章站清单保持一致（含 Sogou）
+    cn_engines = ["Baiduspider", "360Spider", "YisouSpider", "Sogou web spider"]
+    social_bots = [
+        "FacebookExternalHit", "Twitterbot", "LinkedInBot", "Slackbot",
+        "Discordbot", "TelegramBot", "Pinterestbot",
+    ]
+    parts = ["# Content-Signal：搜索可收录、AI 可引用、默认不允许模型训练",
+             "Content-Signal: search=yes, ai-input=yes, ai-train=no", "",
+             "User-Agent: *", "Allow: /", "Disallow: /api/", ""]
     for b in ai_bots + cn_engines:
+        parts += ["User-Agent: " + b, "Allow: /", "Disallow: /api/", ""]
+    parts += ["# 社交预览抓取"]
+    for b in social_bots:
         parts += ["User-Agent: " + b, "Allow: /", "Disallow: /api/", ""]
     parts += ["Sitemap: " + SITE_URL + "/sitemap.xml", ""]
     (SITE / "robots.txt").write_text(nl.join(parts), encoding="utf-8")
@@ -460,11 +475,11 @@ def build_seo_files(cfg: dict, items: list[dict], sources: list[dict], active: i
                   + "（" + (p.get("date") or "") + "）" for p in guide_posts]
         lines += [""]
     lines += ["## 姊妹站点", "",
-              "- [浩瀚地学主站](https://www.zbhgis.com) — 在线工具与作者档案：遥感 / GIS / Python / 地学研究与工具箱",
-              "- [文章站](https://article.zbhgis.com) — 博客与技术笔记：遥感 / GIS / 编程教程与文档",
+              "- [浩瀚地学主站](https://www.zbhgis.com) — 在线工具与作者档案：遥感 / GIS / Python / 地学研究与工具箱（索引 https://www.zbhgis.com/llms.txt · 全文 https://www.zbhgis.com/llms-full.txt）",
+              "- [文章站](https://article.zbhgis.com) — 博客与技术笔记：遥感 / GIS / 编程教程与文档（索引 https://article.zbhgis.com/llms.txt · 全文 https://article.zbhgis.com/llms-full.txt）",
               "- [MacroBiodiv 文献库](https://macrobiodiv.zbhgis.com) — 宏观生态与生物多样性文献库：",
-              "  Crossref / OpenAlex 元数据、AI 中文摘要、每周速递",
-              "- [works 作品集](https://works.zbhgis.com) — 图像、代码实验与交互作品档案",
+              "  Crossref / OpenAlex 元数据、AI 中文摘要、每周速递（索引 https://macrobiodiv.zbhgis.com/llms.txt · 全文 https://macrobiodiv.zbhgis.com/llms-full.txt）",
+              "- [HAN — Work 作品集](https://works.zbhgis.com) — 图像、代码实验与交互作品档案（索引 https://works.zbhgis.com/llms.txt · 全文 https://works.zbhgis.com/llms-full.txt）",
               "", "## 全部图片（共 " + str(len(items)) + " 张）", ""]
     for it in items:
         raw_tags = all_tags(it)
@@ -491,7 +506,12 @@ def build_seo_files(cfg: dict, items: list[dict], sources: list[dict], active: i
     if guide_posts:
         full = ["# " + cfg.get("title", "GeoSciPlot") + " · 制图经验全文", "",
                 "> 本文件是 " + SITE_URL + "/guide/ 栏目全部文章的纯文本全文，供 AI 引擎整段引用。",
-                "> 索引文件：" + SITE_URL + "/llms.txt · 图片目录见 " + SITE_URL + "/sitemap.xml", ""]
+                "> 索引文件：" + SITE_URL + "/llms.txt · 图片目录见 " + SITE_URL + "/sitemap.xml",
+                "> 姊妹站点索引与全文：",
+                "> - 浩瀚地学主站: https://www.zbhgis.com/llms.txt · https://www.zbhgis.com/llms-full.txt",
+                "> - 文章站: https://article.zbhgis.com/llms.txt · https://article.zbhgis.com/llms-full.txt",
+                "> - MacroBiodiv: https://macrobiodiv.zbhgis.com/llms.txt · https://macrobiodiv.zbhgis.com/llms-full.txt",
+                "> - HAN — Work: https://works.zbhgis.com/llms.txt · https://works.zbhgis.com/llms-full.txt", ""]
         for p in guide_posts:
             full += ["## " + p["title"], "",
                      "- URL: " + SITE_URL + "/guide/" + p["slug"] + "/",
