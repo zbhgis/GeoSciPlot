@@ -460,9 +460,11 @@ def build_seo_files(cfg: dict, items: list[dict], sources: list[dict], active: i
                   + "（" + (p.get("date") or "") + "）" for p in guide_posts]
         lines += [""]
     lines += ["## 姊妹站点", "",
-              "- [浩瀚地学主站](https://www.zbhgis.com) — 个人技术博客：遥感 / GIS / Python / 地学研究",
+              "- [浩瀚地学主站](https://www.zbhgis.com) — 在线工具与作者档案：遥感 / GIS / Python / 地学研究与工具箱",
+              "- [文章站](https://article.zbhgis.com) — 博客与技术笔记：遥感 / GIS / 编程教程与文档",
               "- [MacroBiodiv 文献库](https://macrobiodiv.zbhgis.com) — 宏观生态与生物多样性文献库：",
               "  Crossref / OpenAlex 元数据、AI 中文摘要、每周速递",
+              "- [works 作品集](https://works.zbhgis.com) — 图像、代码实验与交互作品档案",
               "", "## 全部图片（共 " + str(len(items)) + " 张）", ""]
     for it in items:
         raw_tags = all_tags(it)

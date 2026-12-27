@@ -13,13 +13,20 @@ from urllib.parse import quote
 
 from site_common import PAGE_SIZE, ROOT, SITE_URL, asset_ver, doi_bare, esc
 
-# 作者实体：与主站 /about 的 Person 共用同一 URL 与 sameAs，把子域内容归因到
+# 作者实体：与主站 /about 的 Person 共用同一 @id、URL 与 sameAs，把子域内容归因到
 # 同一作者（E-E-A-T / GEO）。站点是品牌，publisher 仍用 Organization。
 AUTHOR_LD = {
     "@type": "Person",
-    "name": "zbhgis 浩瀚地学",
+    "@id": "https://www.zbhgis.com/about#person",
+    "name": "浩瀚地学",
+    "alternateName": "zbhgis 浩瀚地学",
     "url": "https://www.zbhgis.com/about",
     "image": "https://www.zbhgis.com/avatar.jpg",
+    "knowsAbout": [
+        "遥感", "GIS", "Python", "Java", "Agent", "地学", "ENVI", "SNAP", "Sentinel",
+        "Landsat", "ArcGIS", "Arcpy", "GEE", "MaxEnt", "生物多样性", "地理数据可视化",
+        "机器学习", "深度学习", "Next.js", "FastAPI",
+    ],
     "sameAs": ["https://github.com/zbhgis", "https://zbhgis.github.io",
                "https://zbhgis.blog.csdn.net"],
 }
