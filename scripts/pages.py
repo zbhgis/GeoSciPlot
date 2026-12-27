@@ -186,6 +186,7 @@ def page_shell(
         UP=up,
         V_CSS=asset_ver("style.css"), V_FAV=asset_ver("favicon.png"),
         V_JS=asset_ver("gallery.js"),
+        V_MOTION=asset_ver("motion.js"),
         NAV=nav_html(cfg, up, active_nav),
         BODY_OUTER=body_outer, BODY_INNER=body_inner, GH=gh,
         FOOTER_TITLE=esc(cfg["title"]), FOOTER_SUBTITLE=esc(cfg["subtitle"]),
@@ -309,6 +310,20 @@ if(pSel)pSel.value=String(pp)}
 }catch(e){}})();</script>"""
 
 
+def fx_ticker(pairs: list[tuple[str, int]]) -> str:
+    """首页样式索引走马灯（装饰层）：取当前收录最多的样式标签，重复两组无缝滚动。
+    整体 aria-hidden，不进可索引正文；无数据时不输出。"""
+    if not pairs:
+        return ""
+    cells = "".join(
+        f'<span class="fx-ticker-item">{esc(n)}<i>{c}</i></span>'
+        f'<span class="fx-ticker-dot" aria-hidden="true"></span>'
+        for n, c in pairs)
+    group = f'<span class="fx-ticker-group">{cells}</span>'
+    return (f'<div class="fx-ticker" aria-hidden="true"><span class="fx-ticker-head">ARCHIVE / 样式索引</span>'
+            f'<div class="fx-ticker-view"><div class="fx-ticker-track">{group}{group}</div></div></div>\n')
+
+
 def build_index(cfg: dict, items: list[dict], img_base: str) -> str:
     scope_counter: Counter = Counter()
     style_counter: Counter = Counter()
@@ -337,6 +352,7 @@ def build_index(cfg: dict, items: list[dict], img_base: str) -> str:
   <p class="lede">{esc(cfg['lede'])}</p>
 </header>
 
+{fx_ticker(style_counter.most_common(8))}
 <div class="toolbar">
   <span class="searchbox"><svg class="sic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.2"/><path d="M10.2 10.2 14 14"/></svg><input id="q" class="search" type="search" placeholder="搜索 id / DOI / 标签关键词…" autocomplete="off"><button id="qBtn" type="button" title="搜索" aria-label="搜索">搜索</button></span>
   <select id="perpage" aria-label="每页数量">

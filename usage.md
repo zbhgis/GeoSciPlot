@@ -107,6 +107,17 @@ python scripts/guide_images.py      # 扫 content/guide/*.md → 下载 → 出�
   670MB 全量拷贝）；大图原图本地 404 时沿降级链在线取，预览功能不受影响。
 - **构建期预生成 .gz**：assets 与 llms/sitemap 等文本产物带同名 `.gz`，服务器 nginx
   `gzip_static` 直出（配置已更新，需同步一次服务器 nginx 并 reload）。
+- **设计与动效层（2026-12-27）**：`assets_src/motion.js`（`shell.html` 在 `gallery.js`
+  后 `defer` 引入）提供顶部 2px 遥感橙滚动进度线、`header.site` 指针柔光、滚动揭示
+  （`.toolbar`/`.wk-quicknav`/`.wk-group`/`.wk-line`/`.pgbar`/`.st-tile`/`.st-card`/
+  `.st-filter`/`.about-wrap > *`/`.cl-toolbar`/`.cl-panel`/`.cl-stagebar`/`.meta`/
+  `.full-row`/`.cl-go-row`/`.pager`/`.wk-main article > *:not(.wk-h1)`/`.sres`/`footer.site`，
+  进入视口加 `.fx-in`）与首页卡片 `--fx-i` 交错进场；首页 header 后由 `scripts/pages.py`
+  的 `fx_ticker` 输出「样式索引」走马灯（`style_counter.most_common(8)`，两组合一无缝
+  滚动、`aria-hidden`）；`style.css` 末尾追加网格页头/`GEOSCIPLOT` 描边字标/`GEOSCIPLOT`
+  页脚水印/kicker 橙点/卡片与 `.sres` hover/详情标题橙竖线入场/图片轻推等样式。
+  `prefers-reduced-motion: reduce` 时全部动效与揭示关闭并直接显示内容。
+  改 `motion.js` 或 `style.css` 后重跑 `python scripts/build_site.py`。
 
 ### 标签双轨：范围 × 样式（2026-10-24 重构）
 
@@ -191,7 +202,7 @@ python scripts/admin.py                          # 打开 http://127.0.0.1:5199
 ## 目录结构
 
 ```
-assets_src/           logo 源文件（构建时拷入 site/assets/）
+assets_src/           logo 源文件与共享静态资源源（style.css / motion.js / gallery.js 等，构建时拷入 site/assets/）
 raw/                  原图投放区（本地收件箱，已 gitignore）
 content/guide/        制图经验文章源（管理界面「制图经验」页签可增删改查）
 content/.trash/       文章回收站（管理界面软删除的本机暂存，已 gitignore）
