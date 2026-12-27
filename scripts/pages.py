@@ -757,9 +757,28 @@ def build_colorlab_page(cfg: dict, items: list[dict]) -> str:
   </div>
   <div class="cl-zoom-view" id="cl-zoom-view"><canvas id="cl-zoom-canvas" width="0" height="0"></canvas></div>
 </div>"""
-    head = f'<script defer src="../assets/color-lab.js?v={asset_ver("color-lab.js")}"></script>'
+    cl_desc = ("框选图片区域统计主要颜色（色块 + HEX/RGB 色号），可将指定颜色替换为新颜色，"
+               "并叠加红盲/绿盲/蓝盲色觉模拟检查配色；浏览器本地完成，支持下载结果图")
+    cl_ld = ld_json({
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "@id": f"{SITE_URL}/color-lab/#app",
+        "name": f"色彩实验 · {cfg.get('title', 'GeoSciPlot')}",
+        "url": f"{SITE_URL}/color-lab/",
+        "description": cl_desc,
+        "applicationCategory": "DesignApplication",
+        "operatingSystem": "Any modern web browser",
+        "browserRequirements": "Requires JavaScript",
+        "offers": {"@type": "Offer", "price": "0", "priceCurrency": "CNY"},
+        "inLanguage": "zh-CN",
+        "isPartOf": {"@type": "WebSite", "@id": f"{SITE_URL}/#website",
+                     "name": cfg.get("title", "GeoSciPlot"), "url": f"{SITE_URL}/"},
+        "publisher": AUTHOR_LD,
+    })
+    head = (f'<script defer src="../assets/color-lab.js?v={asset_ver("color-lab.js")}"></script>'
+            f'<script type="application/ld+json">{cl_ld}</script>')
     return page_shell(cfg, "色彩实验", body, depth=1,
-                      meta_desc="框选图片区域统计主要颜色（色块 + HEX/RGB 色号），可将指定颜色替换为新颜色，并叠加红盲/绿盲/蓝盲色觉模拟检查配色；浏览器本地完成，支持下载结果图",
+                      meta_desc=cl_desc,
                       og_url=f"{SITE_URL}/color-lab/",
                       head_extra=head,
                       extra_assets=["gallery-data.js"])
@@ -832,10 +851,24 @@ def build_stats_page(cfg: dict, items: list[dict]) -> str:
     <div class="st-cloud" id="st-tcloud"></div></section>
 </div>
 <p class="st-cta">想找某张图？<a href="../search/">去全站搜索</a>，或回<a href="../">图库首页</a>按标签浏览，去<a href="../color-lab/">色彩实验</a>取色调色。</p>"""
+    stats_desc = "图库全站统计：收录量、画幅构成、上传节奏、标签词云与热门图片浏览榜"
+    stats_ld = ld_json({
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        "@id": f"{SITE_URL}/statistics/#webpage",
+        "url": f"{SITE_URL}/statistics/",
+        "name": f"全站统计 · {cfg.get('title', 'GeoSciPlot')}",
+        "description": stats_desc,
+        "inLanguage": "zh-CN",
+        "isPartOf": {"@type": "WebSite", "@id": f"{SITE_URL}/#website",
+                     "name": cfg.get("title", "GeoSciPlot"), "url": f"{SITE_URL}/"},
+        "publisher": AUTHOR_LD,
+    })
+    head = f'<script type="application/ld+json">{stats_ld}</script>'
     return page_shell(cfg, "全站统计", body, depth=1,
                       extra_assets=["stats-data.js", "stats.js"], active_nav="stats",
-                      meta_desc="图库全站统计：收录量、画幅构成、上传节奏、标签词云与热门图片浏览榜",
-                      og_url=f"{SITE_URL}/statistics/")
+                      meta_desc=stats_desc,
+                      og_url=f"{SITE_URL}/statistics/", head_extra=head)
 
 
 def render_about_page(cfg: dict, doc: str) -> str:
