@@ -12,7 +12,8 @@
     ".st-tile", ".st-card", ".st-filter", ".about-wrap > *",
     ".cl-toolbar", ".cl-panel", ".cl-stagebar",
     ".meta", ".full-row", ".cl-go-row", ".pager",
-    ".wk-main article > *:not(.wk-h1)", ".sres", "footer.site"
+    ".wk-main article > *:not(.wk-h1)", ".sres", "footer.site",
+    ".en-sec-head", ".en-subhead", ".en-chips", ".en-fig", ".en-feature", ".en-updated"
   ].join(",");
 
   function init() {

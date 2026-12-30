@@ -115,6 +115,7 @@ def _en_shell(cfg: dict, en: dict, *, title: str, desc: str, path: str, body: st
     logo_sm = f'/assets/logo-sm.png?v={asset_ver("logo-sm.png")}'
     favicon = f'/assets/favicon.png?v={asset_ver("favicon.png")}'
     css = f'/assets/style.css?v={asset_ver("style.css")}'
+    motion = f'/assets/motion.js?v={asset_ver("motion.js")}'
     home_attr = ' data-active="true" aria-current="page"' if active == "home" else ' data-active="false"'
     about_attr = ' data-active="true" aria-current="page"' if active == "about" else ' data-active="false"'
     more_items = (
@@ -233,6 +234,7 @@ def _en_shell(cfg: dict, en: dict, *, title: str, desc: str, path: str, body: st
 {body}
 {footer}
 </div>
+<script defer src="{motion}"></script>
 {script}
 </body>
 </html>
@@ -241,6 +243,20 @@ def _en_shell(cfg: dict, en: dict, *, title: str, desc: str, path: str, body: st
 
 def _tag_en(en: dict, tag: str) -> str:
     return str(en.get("tags", {}).get(str(tag), "")).strip()
+
+
+def _fx_ticker(pairs: list[tuple[str, int]], head: str = "ARCHIVE / STYLE INDEX") -> str:
+    """Decorative index marquee for the English landing page (aria-hidden, not indexed)."""
+    if not pairs:
+        return ""
+    cells = "".join(
+        f'<span class="fx-ticker-item">{esc(label)}<i>{count}</i></span>'
+        f'<span class="fx-ticker-dot" aria-hidden="true"></span>'
+        for label, count in pairs
+    )
+    group = f'<span class="fx-ticker-group">{cells}</span>'
+    return (f'<div class="fx-ticker" aria-hidden="true"><span class="fx-ticker-head">{esc(head)}</span>'
+            f'<div class="fx-ticker-view"><div class="fx-ticker-track">{group}{group}</div></div></div>\n')
 
 
 def build_home(cfg: dict, items: list[dict], img_base: str, sources: list[dict]) -> str:
@@ -319,6 +335,7 @@ def build_home(cfg: dict, items: list[dict], img_base: str, sources: list[dict])
   <p style="margin:14px 0 0;font-family:var(--mono);font-size:var(--fs-xs);color:var(--faint)">{esc(home["updated"])} {esc(latest)}</p>
 </header>
 
+{_fx_ticker([(_tag_en(en, t) or "Other", n) for t, n in style_counter.most_common(8)], "ARCHIVE / STYLE INDEX")}
 <section class="en-section" id="figures" aria-labelledby="recent-h">
   <div class="en-sec-head">
     <div><h2 id="recent-h">{esc(home["recent_title"])}</h2></div>
