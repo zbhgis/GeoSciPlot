@@ -195,7 +195,18 @@ def page_shell(
     # GEO：每页 head 声明 llms.txt / llms-full.txt，AI 引擎从任意落地页都能发现
     # 语义索引；llms.txt 内部再指向全文（两层结构与 MacroBiodiv 对齐）
     llms_links = (f'<link rel="alternate" type="text/plain" href="{SITE_URL}/llms.txt" title="llms.txt">'
-                  f'<link rel="alternate" type="text/plain" href="{SITE_URL}/llms-full.txt" title="llms-full.txt">')
+                  f'<link rel="alternate" type="text/plain" href="{SITE_URL}/llms-full.txt" title="llms-full.txt">'
+                  f'<link rel="alternate" type="text/plain" href="{SITE_URL}/llms-en.txt" title="llms-en.txt">')
+    # 只有已有英文对应的两个页面（首页 / 关于本站）声明 hreflang；其余中文页不虚构配对
+    alternates = ""
+    if og_url == SITE_URL + "/":
+        alternates = (f'<link rel="alternate" hreflang="zh-CN" href="{SITE_URL}/">'
+                      f'<link rel="alternate" hreflang="en" href="{SITE_URL}/en/">'
+                      f'<link rel="alternate" hreflang="x-default" href="{SITE_URL}/">')
+    elif og_url == SITE_URL + "/about/":
+        alternates = (f'<link rel="alternate" hreflang="zh-CN" href="{SITE_URL}/about/">'
+                      f'<link rel="alternate" hreflang="en" href="{SITE_URL}/en/about/">'
+                      f'<link rel="alternate" hreflang="x-default" href="{SITE_URL}/about/">')
     # 图片站让搜索引擎出大图预览；404 已自带 noindex，不能再叠加 index
     robots_meta = ("" if "noindex" in head_extra else
                    '<meta name="robots" content="index, follow, max-image-preview:large,'
@@ -204,7 +215,7 @@ def page_shell(
         "shell.html",
         TITLE=esc(title), DESC=esc(desc), OG_URL=og_url,
         OG_TITLE=esc(title), OG_DESC=esc(desc), OG_TYPE=og_type,
-        OG_EXTRA=og_img + tw, HEAD_EXTRA=llms_links + robots_meta + head_extra,
+        OG_EXTRA=og_img + tw, HEAD_EXTRA=alternates + llms_links + robots_meta + head_extra,
         UP=up,
         V_CSS=asset_ver("style.css"), V_FAV=asset_ver("favicon.png"),
         V_JS=asset_ver("gallery.js"),

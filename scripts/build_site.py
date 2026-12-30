@@ -25,6 +25,7 @@
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import hashlib
 import html
 import json
@@ -34,6 +35,7 @@ import shutil
 import sys
 import time
 from pathlib import Path
+from urllib.parse import quote
 
 from pages import (build_colorlab_page, build_detail, build_index,
                    build_search_page, build_stats_page, render_404,
@@ -326,21 +328,10 @@ def build_guide(cfg: dict, img_base: str = "", full_base: str = "",
     return posts
 
 
-# 标签中英对照：只用于 llms.txt 的英文检索词（让英文提问能命中这批图），站点界面仍是纯中文。
-# 表里没有的标签原样输出中文——不臆造译名，加新标签时在这里补一行即可。
-TAG_EN = {
-    "复杂组图": "multi-panel composite figure",
-    "单一组图": "single-panel figure",
-    "矩形局部地图": "rectangular inset location map",
-    "局部放大图": "zoomed-in detail inset",
-    "样点分布图": "sampling-station map",
-    "古地理": "paleogeography",
-    "北极": "Arctic",
-    "半球": "hemisphere",
-    "半环形": "semi-annular panel layout",
-    "范围待定": "geographic scope TBD",
-    "样式待定": "figure style TBD",
-}
+# 标签英文对照表：界面、英文页与 llms.txt 共用 i18n/en.json 的 tags 字典。
+# 表里没有的标签原样输出中文——不臆造译名，加新标签时在 JSON 里补一行即可。
+I18N_EN = json.loads((ROOT / "i18n" / "en.json").read_text(encoding="utf-8"))
+TAG_EN = I18N_EN["tags"]
 
 
 def all_tags(it: dict) -> list:
@@ -378,7 +369,8 @@ def build_seo_files(cfg: dict, items: list[dict], sources: list[dict], active: i
     parts += ["# 社交预览抓取"]
     for b in social_bots:
         parts += ["User-Agent: " + b, "Allow: /", "Disallow: /api/", ""]
-    parts += ["Sitemap: " + SITE_URL + "/sitemap.xml", ""]
+    parts += ["Sitemap: " + SITE_URL + "/sitemap.xml",
+              "Sitemap: " + SITE_URL + "/sitemap-en.xml", ""]
     (SITE / "robots.txt").write_text(nl.join(parts), encoding="utf-8")
 
     today = time.strftime("%Y-%m-%d")
@@ -395,6 +387,9 @@ def build_seo_files(cfg: dict, items: list[dict], sources: list[dict], active: i
     about_src = ROOT / "content" / "about.md"
     about_lastmod = (time.strftime("%Y-%m-%d", time.localtime(about_src.stat().st_mtime))
                      if about_src.exists() else "")
+    about_en_src = ROOT / "content" / "about.en.md"
+    about_en_lastmod = (time.strftime("%Y-%m-%d", time.localtime(about_en_src.stat().st_mtime))
+                        if about_en_src.exists() else item_lastmod)
 
     def url_entry(loc: str, lastmod: str = "") -> str:
         lm = ("<lastmod>" + lastmod + "</lastmod>") if lastmod else ""
@@ -432,6 +427,25 @@ def build_seo_files(cfg: dict, items: list[dict], sources: list[dict], active: i
                  + urls + ["</urlset>"])
     (SITE / "sitemap.xml").write_text(sm, encoding="utf-8")
 
+    # sitemap-en.xml：只收英文页（/en/、/en/about/），每条附 zh-CN / en / x-default
+    # 互指；中文 sitemap.xml 保持原样，中英文索引互不混用。
+    def en_url_entry(loc: str, zh_loc: str, lastmod: str = "") -> str:
+        lm = ("<lastmod>" + lastmod + "</lastmod>") if lastmod else ""
+        links = ('<xhtml:link rel="alternate" hreflang="en" href="' + loc + '"/>'
+                 + '<xhtml:link rel="alternate" hreflang="zh-CN" href="' + zh_loc + '"/>'
+                 + '<xhtml:link rel="alternate" hreflang="x-default" href="' + zh_loc + '"/>')
+        return "<url><loc>" + loc + "</loc>" + lm + links + "</url>"
+
+    en_urls = [
+        en_url_entry(SITE_URL + "/en/", SITE_URL + "/", item_lastmod),
+        en_url_entry(SITE_URL + "/en/about/", SITE_URL + "/about/", about_en_lastmod),
+    ]
+    sm_en = nl.join(["<?xml version=" + chr(34) + "1.0" + chr(34) + " encoding=" + chr(34) + "UTF-8" + chr(34) + "?>",
+                     "<urlset xmlns=" + chr(34) + "http://www.sitemaps.org/schemas/sitemap/0.9" + chr(34)
+                     + " xmlns:xhtml=" + chr(34) + "http://www.w3.org/1999/xhtml" + chr(34) + ">"]
+                    + en_urls + ["</urlset>"])
+    (SITE / "sitemap-en.xml").write_text(sm_en, encoding="utf-8")
+
     lines = ["# " + cfg.get("title", "geosciplot"), "",
              cfg.get("subtitle", "") + "（" + SITE_URL + "）—— " + cfg.get("lede", ""),
              "", "## Overview (EN)", "",
@@ -456,7 +470,14 @@ def build_seo_files(cfg: dict, items: list[dict], sources: list[dict], active: i
              "  a five-part 'global map projections in top journals' series with Python code and figures.",
              "- Image files are served by jsDelivr / GitHub raw from the GitHub repository, not",
              "  from this server. Direct image URLs are in sitemap.xml (image:loc entries).",
-             "", "## 核心页面", "",
+             "",
+             "## English pages",
+             "",
+             "- [GeoSciPlot English home](" + SITE_URL + "/en/): overview, selected figures, browse by scope and visual style",
+             "- [About GeoSciPlot](" + SITE_URL + "/en/about/): site purpose, sources, copyright and citation notes",
+             "- [English index for AI assistants](" + SITE_URL + "/llms-en.txt): all figures with English tag glosses",
+             "",
+             "## 核心页面", "",
              "- [图库首页](" + SITE_URL + "/)",
              "- [全站搜索](" + SITE_URL + "/search/)",
              "- [色彩实验](" + SITE_URL + "/color-lab/)（框选取色 + 颜色替换调色 + 色觉模拟工具）",
@@ -501,6 +522,70 @@ def build_seo_files(cfg: dict, items: list[dict], sources: list[dict], active: i
               "- 引用本站内容时请注明作者「GeoSciPlot」并附原文链接；图片版权归原作者，",
               "  学术引用请同时引用原论文（DOI 见各详情页）"]
     (SITE / "llms.txt").write_text(nl.join(lines) + nl, encoding="utf-8")
+
+    # llms-en.txt：全英文 GEO 索引（/en/ 与 /en/about/ 的机器可读配套）。
+    # 所有标签只输出 i18n/en.json 里的英文对照，保证整份文件无中文可见字符。
+    en_lines = ["# GeoSciPlot — Earth-science figure reference gallery", "",
+                "> Curated reference gallery of figures published in Earth-science papers, for",
+                "> figure design, layout and colour inspiration. Every record links to its source DOI",
+                "> and carries geographic-scope tags, visual-style tags and an extracted dominant-colour palette.",
+                "> English landing page: " + SITE_URL + "/en/",
+                "> English About page: " + SITE_URL + "/en/about/",
+                "> Interactive gallery (Chinese interface): " + SITE_URL + "/",
+                "> Machine-readable image index: " + SITE_URL + "/sitemap.xml (image:loc entries)",
+                "> Dataset scope: " + str(len(items)) + " figures, last updated " + item_lastmod + ".",
+                "",
+                "## English pages", "",
+                "- [GeoSciPlot English home](" + SITE_URL + "/en/): overview, selected figures, browse by scope and visual style",
+                "- [About GeoSciPlot](" + SITE_URL + "/en/about/): what the gallery is for, sources, image copyright and citation notes",
+                "",
+                "## Browse by scope and visual style", "",
+                "The interactive gallery uses two parallel tag tracks: geographic scope and visual style.",
+                "Filter links accept the original tag value; the English labels below map to each value.",
+                ""]
+    sc_ct = Counter(str(t) for it in items for t in (it.get("scope") or []))
+    st_ct = Counter(str(t) for it in items for t in (it.get("style") or []))
+    en_lines.append("Geographic scope:")
+    for tag, n in sorted(sc_ct.items(), key=lambda kv: (-kv[1], kv[0])):
+        en_lines.append("- " + TAG_EN.get(tag, "Other scope") + " (" + str(n) + " figures) — "
+                        + SITE_URL + "/?scope=" + quote(tag, safe=""))
+    en_lines.append("")
+    en_lines.append("Visual style:")
+    for tag, n in sorted(st_ct.items(), key=lambda kv: (-kv[1], kv[0])):
+        en_lines.append("- " + TAG_EN.get(tag, "Other style") + " (" + str(n) + " figures) — "
+                        + SITE_URL + "/?style=" + quote(tag, safe=""))
+    en_lines += ["", "## All figures (" + str(len(items)) + ")", ""]
+    for it in items:
+        raw_tags = all_tags(it)
+        en = " / ".join(TAG_EN.get(t, "") for t in raw_tags if TAG_EN.get(t))
+        doi = doi_bare(it.get("doi"))
+        added = str(it.get("added") or "")
+        w, h = int(it.get("width") or 0), int(it.get("height") or 0)
+        dims = (str(w) + "x" + str(h) + "px") if w and h else ""
+        top = " ".join(str(c.get("hex", "")) for c in (it.get("colors") or [])[:3]).strip()
+        palette = ("palette " + top) if top else ""
+        meta = " · ".join(x for x in [en, dims, palette, ("DOI: " + doi) if doi else "", added] if x)
+        en_lines.append("- [Figure " + it["id"] + "](" + SITE_URL + "/" + it["id"] + "/)"
+                        + (" — " + meta if meta else ""))
+    en_lines += ["", "## Using the interactive gallery", "",
+                 "- Gallery home: " + SITE_URL + "/ — filter by dominant colour, geographic scope, visual style and upload date; 30 per page.",
+                 "- Search: " + SITE_URL + "/search/?q=<keyword> matches id, DOI and tags.",
+                 "- Colour Lab: " + SITE_URL + "/color-lab/ — crop an image, list its dominant colours as HEX, replace a colour and preview colour-vision simulations locally in the browser.",
+                 "- Mapping notes: " + SITE_URL + "/guide/ — practical notes on scientific map-making.",
+                 "- Detail pages: " + SITE_URL + "/<id>/ — original image, tags, source DOI, upload date and dominant colours.",
+                 "- Scope and style values in the interactive gallery use their original tag names; the filter links from /en/ encode them automatically.",
+                 "",
+                 "## Citation and copyright", "",
+                 "- Figures remain the copyright of their original authors and publishers; reuse requires following the original paper's licence.",
+                 "- When citing this index, credit GeoSciPlot and link to the record or to " + SITE_URL + "/en/; cite the original paper by its DOI for scholarly use.",
+                 "",
+                 "## Sibling sites", "",
+                 "- [zbhgis.com (English)](https://www.zbhgis.com/en) — tools and author profile for remote sensing, GIS, Python and Earth science",
+                 "- [Articles (English)](https://article.zbhgis.com/en/) — tutorials and notes on remote sensing, GIS and programming",
+                 "- [MacroBiodiv](https://macrobiodiv.zbhgis.com/en/) — structured literature index for macroecology and biodiversity",
+                 "- [HAN — Work](https://works.zbhgis.com/) — visual and interactive works",
+                 ""]
+    (SITE / "llms-en.txt").write_text(nl.join(en_lines), encoding="utf-8")
     # llms-full.txt：制图经验全文。图库页本身只有图注与元数据，真正值得整段引用
     # 的中文长文在 guide/；与 MacroBiodiv 的 llms.txt / llms-full.txt 两层结构对齐。
     if guide_posts:
@@ -929,7 +1014,7 @@ def main() -> int:
         # 再原样重建，site_trash 随每次构建增长。空库时 live 为空集，全部照搬。
         live = {it["id"] for it in items}
         for d in SITE.iterdir():
-            if (d.is_dir() and d.name not in ("assets", "images", "search", "color-lab", "statistics", "about", "guide")
+            if (d.is_dir() and d.name not in ("assets", "images", "search", "color-lab", "statistics", "about", "guide", "en")
                     and d.name not in live
                     and (d / "index.html").exists()):
                 trash.mkdir(parents=True, exist_ok=True)
@@ -1081,6 +1166,8 @@ def main() -> int:
         d = SITE / it["id"]
         d.mkdir(parents=True, exist_ok=True)
         (d / "index.html").write_text(build_detail(cfg, items, i, abs_base=sources[active]["base"]), encoding="utf-8")
+    from build_en import build_en_pages
+    build_en_pages(cfg, items, img_base, sources)
     build_seo_files(cfg, items, sources, active, guide_posts)
 
     # 404 页：noindex + 回首页/搜索入口（nginx 需 error_page 404 /404.html 配合）
