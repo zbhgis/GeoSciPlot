@@ -4,52 +4,47 @@
 
 <h1 align="center">GeoSciPlot</h1>
 
-<p align="center">地学科研绘图参考图库 —— 收集公开发表的地学 / 科研图表，供绘图风格、配色与版式参考。</p>
+<p align="center">A searchable reference gallery of published earth-science figures — for studying figure structure, colour palettes and layout.</p>
 
-<p align="center">在线浏览：<a href="https://geosciplot.zbhgis.com">geosciplot.zbhgis.com</a> · <a href="usage.md">维护文档</a></p>
+<p align="center"><a href="https://geosciplot.zbhgis.com/en/">geosciplot.zbhgis.com</a> · <a href="https://geosciplot.zbhgis.com/">中文站</a> · <a href="usage.md">Maintenance guide (Chinese)</a> · <a href="README.zh-CN.md">中文说明</a></p>
 
-## 这是什么
+## What is this
 
-一个可检索、可筛选的地学科研图表图库：
+A searchable, filterable gallery of published earth-science and scientific figures:
 
-- **瀑布流网格**（宽屏 1320 容器：桌面 4 列、≤1199px 三列、≤760px 双列、≤430px 单列），分页 20 / 30（默认）/ 50，只加载当前页缩略图
-- **首页搜索**（id / DOI / 标签）+ 范围/样式双轨筛选（组内多选、组间组合）、
-  上传日期区间筛选；**全站搜索独立页**
-  带缩略图与命中高亮
-- **详情页**：展示档大图（≤1600px WebP，秒开）+ 灯箱放大至无压缩原图
-  + DOI 链接 + 标签跳转 + 浏览计数
-- 排序：新到旧 / 旧到新 / 随机；筛选结果可经 URL 参数分享
-- 右侧悬浮按钮队列：全站搜索 / 返回 Home / GitHub / 明暗主题 / 回到顶部
-- **英文页（出海 Phase 2）**：`/en/` 英文首页（英文标签样张、按范围与风格筛选入口）与 `/en/about/` 英文简介，配套 `sitemap-en.xml` / `llms-en.txt` / hreflang；交互式图库界面仍为中文，中文页 URL 不变
+- **Masonry grid** (1320px container: 4 columns on desktop, 3 at ≤1199px, 2 at ≤760px, 1 at ≤430px), 20 / 30 (default) / 50 items per page, lazy-loading only the current page.
+- **Search and filters**: home search by ID / DOI / tag, scope and style filters (multi-select inside a group, combinable across groups), upload-date range, plus a standalone full-site search page with thumbnails and hit highlighting.
+- **Figure detail page**: display-size WebP (≤1600px, fast loading) with a lightbox to the uncompressed original, DOI link, clickable tags and view counter.
+- **Sorting**: newest / oldest / random; filter state is shareable through URL parameters.
+- **Floating action rail**: full-site search, home, GitHub, theme toggle and back-to-top.
+- **English pages (overseas rollout)**: `/en/` landing page with English-tagged recent figures and scope/style entry points, plus `/en/about/`, backed by `sitemap-en.xml`, `llms-en.txt` and hreflang. The interactive gallery UI remains Chinese; Chinese URLs are unchanged.
 
-图片不打包进站点，默认由 GitHub 分发并逐图自动降级（jsDelivr → GitHub raw），
-可启用源站分发（见 usage.md「源站图片」）；加载前按真实比例显示占位层，零抖动。
+Images are not bundled into the site: they are distributed from GitHub with per-image fallback (jsDelivr → GitHub raw), with optional origin distribution (see `usage.md`). Placeholders use the real aspect ratio to avoid layout shift.
 
-## 本地预览
+## Local preview
 
 ```bash
-pip install -r requirements.txt          # 只有 Python 3.10+ 与 Pillow 两个要求
+pip install -r requirements.txt          # Python 3.10+ and Pillow only
 git clone https://github.com/zbhgis/GeoSciPlot.git
 cd GeoSciPlot
-python scripts/build_site.py --preview   # 生成静态站（含图片副本）
-cd site && python -m http.server 7332    # 打开 http://127.0.0.1:7332
+python scripts/build_site.py --preview   # build the static site with local image copies
+cd site && python -m http.server 7332    # open http://127.0.0.1:7332
 ```
 
-## 投稿
+## Contributing figures
 
-欢迎推荐公开发表的地学 / 科研绘图：
+Suggestions of published earth-science / scientific figures are welcome:
 
-1. 打开 [Issues → New issue](https://github.com/zbhgis/GeoSciPlot/issues/new/choose)，选「**图片投稿**」
-2. 把图片直接拖进「图片」输入框上传（可多张），填 DOI（必填）、建议标签、一句说明
-3. 勾选版权确认后提交
+1. Open [Issues → New issue](https://github.com/zbhgis/GeoSciPlot/issues/new/choose) and choose the figure-submission template.
+2. Drag images into the image field (multiple files allowed), add the DOI (required), suggested tags and a one-line note.
+3. Confirm the copyright checkbox and submit.
 
-维护者会下载图片并录入图库，收录后在本 issue 回复并关闭。
+The maintainer downloads the images, adds them to the gallery, and replies in the issue once published.
 
-## 维护
+## Maintenance
 
-图库的收录、编辑与发布走本地管理界面（拖图上传 → 填 DOI + 标签 → 一键发布静态站），
-发布流水线、踩坑清单、服务器部署与新电脑配置见 **[usage.md](usage.md)**。
+Curation, editing and publishing use a local admin interface (drag-and-drop upload → DOI + tags → one-click static-site release). Release pipeline, troubleshooting, server deployment and setup notes are documented in **[usage.md](usage.md)** (Chinese).
 
-## 许可
+## License
 
-代码 MIT；图片版权归各自原作者。仅收录公开发表、允许再分发的图表，版权人可提 issue 移除。
+Code is MIT-licensed. Figure copyrights belong to their respective original authors. Only publicly published, redistributable figures are included; rights holders can request removal via an issue.
