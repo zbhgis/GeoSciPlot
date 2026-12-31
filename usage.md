@@ -11,7 +11,7 @@ python scripts/admin.py        # 本地管理界面（仅本机可访问，自�
 
 流程：**拖图上传 → 填 DOI + 点选标签 → 点发布**。「发布」按钮自动执行完整流水线：
 
-1. 生成缩略图 / 索引 → `build_site.py` 构建静态站（robots/sitemap/llms.txt/404 页一并产出；同时调用 `scripts/build_en.py` 生成 `/en/`、`/en/about/` 并产出 `sitemap-en.xml`、`llms-en.txt`）；
+1. 生成缩略图 / 索引 → `build_site.py` 构建静态站（robots/sitemap/llms.txt/404 页一并产出；同时调用 `scripts/build_en.py` 生成 `/en/`、`/en/about/`、`/en/figures/` 与 464 个 `/en/figure/<id>/` 英文记录页，并产出 `sitemap-en.xml`、`llms-en.txt`）；
 2. `git add -A` → 提交 → 推送 GitHub；
 3. **staging 原子换台同步服务器**：`site/` 整体 scp 到服务器 `.staging` 目录，
    成功后两连 `mv` 就位——发布期间旧版本完整在线，scp 失败线上原样保留
@@ -183,7 +183,7 @@ rsync -avz --delete ./ root@47.98.133.104:/var/www/geosciplot/
 
 首页 200、任一详情页 200 且标题为语义标签（如「北极 · 复杂组图 · 地学科研绘图参考」）、
 IndexNow key 文件 200、随机坏路径返回**真 404**（不是首页）。
-英文页：`/en/`、`/en/about/`、`/sitemap-en.xml`、`/llms-en.txt` 均为 200；英文 HTML 不含中日韩字符。
+英文页：`/en/`、`/en/about/`、`/en/figures/`、`/en/figure/<id>/`、`/sitemap-en.xml`、`/llms-en.txt` 均为 200；英文 HTML 可见文本不含中日韩字符。
 全站无服务器编译——构建永远在本地做，服务器只放静态文件。
 
 ## 维护者在新电脑上（需要仓库写权限）

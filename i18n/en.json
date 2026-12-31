@@ -13,7 +13,7 @@
     "footer_note": "Figure copyright remains with the original authors"
   },
   "nav": {
-    "home": "Figures",
+    "home": "Overview",
     "about": "About",
     "main": "zbhgis.com",
     "language_zh": "ZH",
@@ -28,7 +28,9 @@
     "github": "GitHub repository",
     "theme": "Toggle light / dark theme",
     "font": "Toggle larger font size",
-    "top": "Back to top"
+    "top": "Back to top",
+    "library": "Figures",
+    "colorlab": "Colour Lab"
   },
   "ui": {
     "search": "Search",
@@ -130,5 +132,49 @@
     "扇形地图": "Fan-shaped map",
     "复杂组图": "Multi-panel composite figure",
     "单一组图": "Single-panel figure"
+  },
+  "library": {
+    "kicker": "GEOSCIPLOT · ENGLISH GALLERY",
+    "title": "Browse the figure gallery",
+    "lede": "Search the complete GeoSciPlot archive in English — filter by geographic scope and visual style, sort by date or size, or rank figures by closeness to a colour.",
+    "search": "Search",
+    "search_placeholder": "Search scope, style, DOI, HEX colour, date…",
+    "scope": "Geographic scope",
+    "style": "Visual style",
+    "color": "Colour",
+    "color_placeholder": "#D01C8B",
+    "sort": "Sort",
+    "all": "All",
+    "newest": "Newest first",
+    "oldest": "Oldest first",
+    "largest": "Largest first",
+    "smallest": "Smallest first",
+    "color_sort": "Closest colour",
+    "random": "Random order",
+    "reset": "Reset filters",
+    "figures": "figures",
+    "previous": "Previous",
+    "next": "Next",
+    "empty": "No figures match the current filters.",
+    "open": "Open figure record"
+  },
+  "figure": {
+    "kicker": "GEOSCIPLOT · FIGURE RECORD",
+    "back": "← Back to gallery",
+    "source": "Source paper",
+    "metadata": "Metadata",
+    "added": "Added",
+    "dimensions": "Dimensions",
+    "scope": "Geographic scope",
+    "style": "Visual style",
+    "figure_id": "Figure ID",
+    "doi": "DOI",
+    "open_doi": "Open source DOI ↗",
+    "open_image": "Open full-resolution image ↗",
+    "palette": "Dominant colours",
+    "related": "Related figures",
+    "copyright": "Figures remain the copyright of their original authors and publishers. Use this record as a reference and cite the source paper via its DOI.",
+    "more_scope": "More in this scope",
+    "more_style": "More in this style"
   }
 }

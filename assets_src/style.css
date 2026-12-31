@@ -91,7 +91,7 @@ header.site{padding:72px 0 0}
    按钮本体是 --card 实心圆 + 发丝描边，直接浮在图片墙上也可读，无需组级胶囊衬底。
    同时给 body 补足底部内边距，避免遮住 footer。 */
 @media (max-width:640px){
-  .fab{right:12px;bottom:14px;top:auto;transform:none;flex-direction:row;gap:7px}
+  .fab{right:12px;bottom:calc(14px + env(safe-area-inset-bottom));top:auto;transform:none;flex-direction:row;gap:7px}
   .tbtn{width:40px;height:40px}
   .tbtn svg{width:16px;height:16px}
   body{padding-bottom:calc(14px + 40px + 16px + env(safe-area-inset-bottom))}
@@ -765,7 +765,7 @@ mark{background:color-mix(in srgb,var(--accent) 24%,transparent);color:inherit;b
 .toc-close:hover{color:var(--text)}
 .toc-nav{display:flex;flex-direction:column;gap:4px}
 @media (max-width:1279px){.toc-fab{display:flex}}
-@media (max-width:640px){.toc-fab{bottom:62px}}
+@media (max-width:640px){.toc-fab{bottom:calc(62px + env(safe-area-inset-bottom))}}
 @media (max-width:640px){
   .wk-shell{display:block}
   .wk-main{padding:32px 16px}
@@ -853,7 +853,7 @@ html[data-theme=light] .rst-dot-orange{background:#a8661f;border-color:#a8661f}
 .tbtn svg{width:16px;height:16px}
 .tbtn-fs{font-family:var(--mono);font-size: 15px}
 @media (max-width:640px){
-  .fab{right:12px;bottom:14px;gap:7px}
+  .fab{right:12px;bottom:calc(14px + env(safe-area-inset-bottom));gap:7px}
   .tbtn{width:36px;height:36px}
   body{padding-bottom:calc(14px + 36px + 16px + env(safe-area-inset-bottom))}
 }
@@ -1208,3 +1208,79 @@ footer.site a:hover{color:var(--accent)}
   .en-page .en-feature,.en-page .en-chip{transition:none}
   .en-page .en-feature:hover,.en-page .en-chip:hover{transform:none}
 }
+
+/* ── English gallery & figure records (2026-12-31) ── */
+.en-page .en-lib-hero{max-width:960px;padding-top:56px}
+.en-page .en-lib-hero .spage-title{margin:8px 0 0}
+.en-page .en-lib{padding:26px 0 64px}
+.en-page .en-lib-tools{display:grid;grid-template-columns:minmax(220px,2.2fr) repeat(4,minmax(125px,1fr)) auto;gap:10px;align-items:end;padding:16px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.en-page .en-field{min-width:0}
+.en-page .en-field label{display:block;margin:0 0 5px;font-family:var(--mono);font-size:calc(10.5px * var(--fs-scale, 1));letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+.en-page .en-field input,.en-page .en-field select{width:100%;height:38px;padding:0 10px;border:1px solid var(--line2);border-radius:6px;background:var(--bg);color:var(--text);font:inherit;font-size:var(--fs-sm);line-height:1.4}
+.en-page .en-field input:focus,.en-page .en-field select:focus{outline:2px solid color-mix(in srgb,var(--accent) 45%,transparent);outline-offset:1px;border-color:var(--accent)}
+.en-page .en-lib-reset{height:38px;white-space:nowrap;justify-content:center}
+.en-page .en-lib-count{margin:16px 0 12px;font-family:var(--mono);font-size:var(--fs-xs);color:var(--faint)}
+.en-page .en-lib-grid{margin-top:0}
+.en-page .en-lib-empty{grid-column:1/-1;margin:26px 0;padding:28px 16px;border:1px dashed var(--line2);border-radius:10px;text-align:center;color:var(--dim);font-size:var(--fs-sm)}
+.en-page .en-pager{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;margin-top:28px}
+.en-page .en-page-btn{min-width:36px;height:34px;padding:0 11px;border:1px solid var(--line2);border-radius:6px;background:var(--card);color:var(--dim);font-family:var(--mono);font-size:calc(12px * var(--fs-scale, 1));cursor:pointer;transition:border-color .16s,color .16s,background-color .16s}
+.en-page .en-page-btn:hover:not(:disabled){border-color:var(--accent);color:var(--text)}
+.en-page .en-page-btn[aria-current="page"]{border-color:var(--accent);background:var(--accent);color:#fff}
+.en-page .en-page-btn:disabled{opacity:.38;cursor:default}
+.en-page .en-page-gap{padding:0 2px;color:var(--faint);font-family:var(--mono);font-size:12px}
+.en-page .en-fig-meta>span{display:inline-flex;align-items:center;gap:6px;min-width:0}
+.en-page .en-fig-sw{display:inline-flex;align-items:center;gap:2px;flex:0 0 auto}
+.en-page .en-fig-sw i{display:block;width:8px;height:8px;border-radius:50%;box-shadow:0 0 0 1px var(--line2)}
+.en-page .en-record{max-width:1100px;padding:34px 0 72px}
+.en-page .en-record-head .kicker{margin:0}
+.en-page .en-record-back{margin:14px 0 0;font-family:var(--mono);font-size:var(--fs-xs)}
+.en-page .en-record-back a{color:var(--accent)}
+.en-page .en-record-head h1{margin:14px 0 0;font-size:clamp(26px,3.8vw,40px);line-height:1.25;letter-spacing:-.02em;font-weight:650;color:var(--text)}
+.en-page .en-record-tags{margin:14px 0 0}
+.en-page .en-kws{display:flex;flex-wrap:wrap;gap:6px}
+.en-page .en-kw{display:inline-flex;padding:4px 9px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--dim);font-size:calc(12px * var(--fs-scale, 1));line-height:1.5}
+.en-page a.en-kw:hover{border-color:var(--accent);color:var(--text)}
+.en-page .en-record-grid{display:grid;grid-template-columns:minmax(0,minmax(320px,46%)) minmax(0,1fr);gap:34px;align-items:start;margin-top:26px}
+.en-page .en-record-figure{margin:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
+.en-page .en-record-figure img{display:block;width:100%;height:auto}
+.en-page .en-record-figure figcaption{padding:9px 12px;border-top:1px solid var(--line);font-family:var(--mono);font-size:calc(11px * var(--fs-scale, 1));color:var(--faint)}
+.en-page .en-record-body{min-width:0}
+.en-page .en-record-sec{margin:0 0 26px}
+.en-page .en-record-sec h2{margin:0 0 10px;font-size:calc(17px * var(--fs-scale, 1));font-weight:620;letter-spacing:-.01em;color:var(--text)}
+.en-page .en-meta{margin:0;border-top:1px solid var(--line)}
+.en-page .en-meta-row{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.en-page .en-meta-row dt{margin:0;font-family:var(--mono);font-size:calc(11px * var(--fs-scale, 1));letter-spacing:.04em;text-transform:uppercase;color:var(--faint)}
+.en-page .en-meta-row dd{margin:0;color:var(--text);font-size:var(--fs-sm);line-height:1.6;overflow-wrap:anywhere}
+.en-page .en-meta-row dd a{color:var(--accent)}
+.en-page .en-palette{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.en-page .en-color{display:flex;align-items:center;gap:9px;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--card)}
+.en-page .en-swatch{display:block;width:26px;height:26px;border-radius:5px;box-shadow:0 0 0 1px var(--line2);flex:0 0 auto}
+.en-page .en-color-meta{display:flex;flex-direction:column;min-width:0;font-family:var(--mono);font-size:calc(11px * var(--fs-scale, 1))}
+.en-page .en-color-meta b{font-weight:500;color:var(--text)}
+.en-page .en-color-meta i{font-style:normal;color:var(--faint)}
+.en-page .en-rel-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
+.en-page .en-rel{display:flex;flex-direction:column;gap:6px;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card);color:var(--dim);font-size:calc(11.5px * var(--fs-scale, 1));line-height:1.45;transition:border-color .16s,color .16s}
+.en-page .en-rel:hover{border-color:var(--accent);color:var(--text)}
+.en-page .en-rel img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover}
+.en-page .en-rel span{padding:0 8px 8px}
+.en-page .en-source-note{margin:22px 0 0;color:var(--faint);font-size:calc(11.5px * var(--fs-scale, 1));line-height:1.65}
+@media (max-width:1040px){
+  .en-page .en-lib-tools{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .en-page .en-field-q{grid-column:1/-1}
+  .en-page .en-lib-reset{grid-column:1/-1;justify-self:start}
+}
+@media (max-width:820px){
+  .en-page .en-record-grid{grid-template-columns:minmax(0,1fr);gap:24px}
+}
+@media (max-width:620px){
+  .en-page .en-lib-hero{padding-top:38px}
+  .en-page .en-lib-tools{grid-template-columns:repeat(2,minmax(0,1fr));padding:12px;gap:9px}
+  .en-page .en-lib-reset{width:100%}
+  .en-page .en-meta-row{grid-template-columns:minmax(0,1fr);gap:2px}
+}
+
+/* English pages: shared loading placeholders use English copy */
+html[lang="en"] .c-covbox::before,
+html[lang="en"] figure.shot::before,
+html[lang="en"] .sres-media::before,
+html[lang="en"] .wk-content .wk-img::before{content:"Loading"}

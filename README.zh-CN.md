@@ -20,7 +20,7 @@
   + DOI 链接 + 标签跳转 + 浏览计数
 - 排序：新到旧 / 旧到新 / 随机；筛选结果可经 URL 参数分享
 - 右侧悬浮按钮队列：全站搜索 / 返回 Home / GitHub / 明暗主题 / 回到顶部
-- **英文页（出海 Phase 2）**：`/en/` 英文首页（英文标签样张、按范围与风格筛选入口）与 `/en/about/` 英文简介，配套 `sitemap-en.xml` / `llms-en.txt` / hreflang；交互式图库界面仍为中文，中文页 URL 不变
+- **英文页（出海 Phase 2）**：`/en/` 英文首页、`/en/about/` 英文简介、`/en/figures/` 完整英文交互图库（搜索、范围/风格筛选、按颜色接近度排序、分页）与 464 个 `/en/figure/<id>/` 英文图记录页，配套 `sitemap-en.xml` / `llms-en.txt` / hreflang；中文页 URL 与界面不变
 
 图片不打包进站点，默认由 GitHub 分发并逐图自动降级（jsDelivr → GitHub raw），
 可启用源站分发（见 usage.md「源站图片」）；加载前按真实比例显示占位层，零抖动。

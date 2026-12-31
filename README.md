@@ -17,7 +17,7 @@ A searchable, filterable gallery of published earth-science and scientific figur
 - **Figure detail page**: display-size WebP (≤1600px, fast loading) with a lightbox to the uncompressed original, DOI link, clickable tags and view counter.
 - **Sorting**: newest / oldest / random; filter state is shareable through URL parameters.
 - **Floating action rail**: full-site search, home, GitHub, theme toggle and back-to-top.
-- **English pages (overseas rollout)**: `/en/` landing page with English-tagged recent figures and scope/style entry points, plus `/en/about/`, backed by `sitemap-en.xml`, `llms-en.txt` and hreflang. The interactive gallery UI remains Chinese; Chinese URLs are unchanged.
+- **English pages (overseas rollout)**: `/en/` landing page, `/en/about/`, a full English interactive gallery at `/en/figures/` (search, scope/style filters, colour-closeness sort, pagination) and 464 English figure records at `/en/figure/<id>/`, backed by `sitemap-en.xml`, `llms-en.txt` and hreflang. Chinese URLs and UI are unchanged.
 
 Images are not bundled into the site: they are distributed from GitHub with per-image fallback (jsDelivr → GitHub raw), with optional origin distribution (see `usage.md`). Placeholders use the real aspect ratio to avoid layout shift.
 

@@ -391,20 +391,28 @@ def build_seo_files(cfg: dict, items: list[dict], sources: list[dict], active: i
     about_en_lastmod = (time.strftime("%Y-%m-%d", time.localtime(about_en_src.stat().st_mtime))
                         if about_en_src.exists() else item_lastmod)
 
-    def url_entry(loc: str, lastmod: str = "") -> str:
-        lm = ("<lastmod>" + lastmod + "</lastmod>") if lastmod else ""
-        return "<url><loc>" + loc + "</loc>" + lm + "</url>"
+    def zh_alt(zh_path: str, en_path: str) -> str:
+        zh_loc, en_loc = SITE_URL + zh_path, SITE_URL + en_path
+        return ('<xhtml:link rel="alternate" hreflang="zh-CN" href="' + zh_loc + '"/>'
+                + '<xhtml:link rel="alternate" hreflang="en" href="' + en_loc + '"/>'
+                + '<xhtml:link rel="alternate" hreflang="x-default" href="' + zh_loc + '"/>')
 
-    urls = [url_entry(SITE_URL + "/", item_lastmod),
+    def url_entry(loc: str, lastmod: str = "", alt: str = "") -> str:
+        lm = ("<lastmod>" + lastmod + "</lastmod>") if lastmod else ""
+        return "<url><loc>" + loc + "</loc>" + lm + alt + "</url>"
+
+    urls = [url_entry(SITE_URL + "/", item_lastmod, zh_alt("/", "/en/")),
             # /search/ 为 noindex 薄内容页，不进 sitemap；/color-lab/ 是交互工具页，
             # 内容不随数据变化，不给假 lastmod
-            url_entry(SITE_URL + "/color-lab/"),
-            url_entry(SITE_URL + "/guide/", guide_lastmod),
+            url_entry(SITE_URL + "/color-lab/", "", zh_alt("/color-lab/", "/en/color-lab/")),
+            url_entry(SITE_URL + "/guide/", guide_lastmod, zh_alt("/guide/", "/en/guide/")),
             # 统计页随收录量变化，与首页同源
-            url_entry(SITE_URL + "/statistics/", item_lastmod),
-            url_entry(SITE_URL + "/about/", about_lastmod)]
+            url_entry(SITE_URL + "/statistics/", item_lastmod, zh_alt("/statistics/", "/en/statistics/")),
+            url_entry(SITE_URL + "/about/", about_lastmod, zh_alt("/about/", "/en/about/"))]
     for p in (guide_posts or []):
-        urls.append(url_entry(SITE_URL + "/guide/" + p["slug"] + "/", p.get("date") or ""))
+        slug = p["slug"]
+        urls.append(url_entry(SITE_URL + "/guide/" + slug + "/", p.get("date") or "",
+                              zh_alt("/guide/" + slug + "/", "/en/guide/" + slug + "/")))
     for it in items:
         lm = str(it.get("added") or "").strip()
         # Google 图片扩展：把详情页与原图直链绑在一起，图片搜索才有可索引的地址
@@ -419,16 +427,18 @@ def build_seo_files(cfg: dict, items: list[dict], sources: list[dict], active: i
             img_block = ("<image:image><image:loc>" + esc(img_base + "/" + full) + "</image:loc>"
                          + "<image:title>" + esc(sem or ("图 " + it["id"])) + "</image:title>"
                          + "<image:caption>" + esc(cap or ("图 " + it["id"])) + "</image:caption></image:image>")
+        alt = zh_alt("/" + it["id"] + "/", "/en/figure/" + it["id"] + "/")
         urls.append("<url><loc>" + SITE_URL + "/" + it["id"] + "/</loc>"
-                    + (("<lastmod>" + lm + "</lastmod>") if lm else "") + img_block + "</url>")
+                    + (("<lastmod>" + lm + "</lastmod>") if lm else "") + alt + img_block + "</url>")
     sm = nl.join(["<?xml version=" + chr(34) + "1.0" + chr(34) + " encoding=" + chr(34) + "UTF-8" + chr(34) + "?>",
                   "<urlset xmlns=" + chr(34) + "http://www.sitemaps.org/schemas/sitemap/0.9" + chr(34)
-                  + " xmlns:image=" + chr(34) + "http://www.google.com/schemas/sitemap-image/1.1" + chr(34) + ">"]
+                  + " xmlns:image=" + chr(34) + "http://www.google.com/schemas/sitemap-image/1.1" + chr(34)
+                  + " xmlns:xhtml=" + chr(34) + "http://www.w3.org/1999/xhtml" + chr(34) + ">"]
                  + urls + ["</urlset>"])
     (SITE / "sitemap.xml").write_text(sm, encoding="utf-8")
 
     # sitemap-en.xml：只收英文页（/en/、/en/about/），每条附 zh-CN / en / x-default
-    # 互指；中文 sitemap.xml 保持原样，中英文索引互不混用。
+    # 互指；与中文 sitemap.xml 的互指标注保持一致。
     def en_url_entry(loc: str, zh_loc: str, lastmod: str = "") -> str:
         lm = ("<lastmod>" + lastmod + "</lastmod>") if lastmod else ""
         links = ('<xhtml:link rel="alternate" hreflang="en" href="' + loc + '"/>'
@@ -439,7 +449,33 @@ def build_seo_files(cfg: dict, items: list[dict], sources: list[dict], active: i
     en_urls = [
         en_url_entry(SITE_URL + "/en/", SITE_URL + "/", item_lastmod),
         en_url_entry(SITE_URL + "/en/about/", SITE_URL + "/about/", about_en_lastmod),
+        en_url_entry(SITE_URL + "/en/statistics/", SITE_URL + "/statistics/", item_lastmod),
+        en_url_entry(SITE_URL + "/en/color-lab/", SITE_URL + "/color-lab/"),
     ]
+    en_urls.append("<url><loc>" + SITE_URL + "/en/figures/</loc><lastmod>" + item_lastmod
+                   + "</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>")
+    en_guide_src = ROOT / "content" / "en" / "guide"
+    en_guides = []
+    if en_guide_src.is_dir():
+        for md in sorted(en_guide_src.glob("*.md")):
+            txt = md.read_text(encoding="utf-8")
+            mm_meta, _ = __import__("render_md").parse_front_matter(txt)
+            en_guides.append({"slug": str(mm_meta.get("slug") or md.stem),
+                              "title": str(mm_meta.get("title") or md.stem),
+                              "date": str(mm_meta.get("date") or "")[:10],
+                              "summary": str(mm_meta.get("summary") or "")})
+        en_guides.sort(key=lambda p: (p["date"], p["slug"]), reverse=True)
+    if en_guides:
+        gl = max((p["date"] for p in en_guides if p["date"]), default="")
+        en_urls.append(en_url_entry(SITE_URL + "/en/guide/", SITE_URL + "/guide/", gl))
+        for p in en_guides:
+            en_urls.append(en_url_entry(SITE_URL + "/en/guide/" + p["slug"] + "/",
+                                        SITE_URL + "/guide/" + p["slug"] + "/",
+                                        p["date"]))
+    for it in items:
+        lm = str(it.get("added") or "") or item_lastmod
+        en_urls.append(en_url_entry(SITE_URL + "/en/figure/" + it["id"] + "/",
+                                    SITE_URL + "/" + it["id"] + "/", lm))
     sm_en = nl.join(["<?xml version=" + chr(34) + "1.0" + chr(34) + " encoding=" + chr(34) + "UTF-8" + chr(34) + "?>",
                      "<urlset xmlns=" + chr(34) + "http://www.sitemaps.org/schemas/sitemap/0.9" + chr(34)
                      + " xmlns:xhtml=" + chr(34) + "http://www.w3.org/1999/xhtml" + chr(34) + ">"]
@@ -531,29 +567,40 @@ def build_seo_files(cfg: dict, items: list[dict], sources: list[dict], active: i
                 "> and carries geographic-scope tags, visual-style tags and an extracted dominant-colour palette.",
                 "> English landing page: " + SITE_URL + "/en/",
                 "> English About page: " + SITE_URL + "/en/about/",
-                "> Interactive gallery (Chinese interface): " + SITE_URL + "/",
+                "> English interactive gallery: " + SITE_URL + "/en/figures/",
+                "> Chinese interactive gallery: " + SITE_URL + "/",
                 "> Machine-readable image index: " + SITE_URL + "/sitemap.xml (image:loc entries)",
                 "> Dataset scope: " + str(len(items)) + " figures, last updated " + item_lastmod + ".",
                 "",
                 "## English pages", "",
                 "- [GeoSciPlot English home](" + SITE_URL + "/en/): overview, selected figures, browse by scope and visual style",
+                "- [Colour Lab](" + SITE_URL + "/en/color-lab/): crop a figure to extract dominant colours, replace a colour and preview colour-vision simulations in the browser",
+                "- [English figure gallery](" + SITE_URL + "/en/figures/): search and filter all " + str(len(items)) + " figures by geographic scope and visual style, sort by date, size or closest colour",
+                "- [English mapping guides](" + SITE_URL + "/en/guide/): practical notes on scientific map-making, map projections and publication-ready figures" + ((" — " + str(len(en_guides)) + " guides") if en_guides else ""),
+                "- [Archive statistics](" + SITE_URL + "/en/statistics/): scope, chart style, archive timeline, colour palette and DOI-prefix distributions for all " + str(len(items)) + " figures",
                 "- [About GeoSciPlot](" + SITE_URL + "/en/about/): what the gallery is for, sources, image copyright and citation notes",
                 "",
                 "## Browse by scope and visual style", "",
                 "The interactive gallery uses two parallel tag tracks: geographic scope and visual style.",
-                "Filter links accept the original tag value; the English labels below map to each value.",
+                "English filter links use ASCII tag slugs; the labels below map to each value.",
                 ""]
+    from build_en import tag_slug
     sc_ct = Counter(str(t) for it in items for t in (it.get("scope") or []))
     st_ct = Counter(str(t) for it in items for t in (it.get("style") or []))
     en_lines.append("Geographic scope:")
     for tag, n in sorted(sc_ct.items(), key=lambda kv: (-kv[1], kv[0])):
         en_lines.append("- " + TAG_EN.get(tag, "Other scope") + " (" + str(n) + " figures) — "
-                        + SITE_URL + "/?scope=" + quote(tag, safe=""))
+                        + SITE_URL + "/en/figures/?scope=" + quote(tag_slug(TAG_EN.get(tag, "Other scope")), safe=""))
     en_lines.append("")
     en_lines.append("Visual style:")
     for tag, n in sorted(st_ct.items(), key=lambda kv: (-kv[1], kv[0])):
         en_lines.append("- " + TAG_EN.get(tag, "Other style") + " (" + str(n) + " figures) — "
-                        + SITE_URL + "/?style=" + quote(tag, safe=""))
+                        + SITE_URL + "/en/figures/?style=" + quote(tag_slug(TAG_EN.get(tag, "Other style")), safe=""))
+    en_lines += ["", "## Mapping guides" + ((" (" + str(len(en_guides)) + ")") if en_guides else ""), ""]
+    for p in en_guides:
+        en_lines.append("- [" + p["title"] + "](" + SITE_URL + "/en/guide/" + p["slug"] + "/)"
+                        + (" — " + p["summary"] if p["summary"] else "")
+                        + (" (" + p["date"] + ")" if p["date"] else ""))
     en_lines += ["", "## All figures (" + str(len(items)) + ")", ""]
     for it in items:
         raw_tags = all_tags(it)
@@ -565,15 +612,17 @@ def build_seo_files(cfg: dict, items: list[dict], sources: list[dict], active: i
         top = " ".join(str(c.get("hex", "")) for c in (it.get("colors") or [])[:3]).strip()
         palette = ("palette " + top) if top else ""
         meta = " · ".join(x for x in [en, dims, palette, ("DOI: " + doi) if doi else "", added] if x)
-        en_lines.append("- [Figure " + it["id"] + "](" + SITE_URL + "/" + it["id"] + "/)"
+        en_lines.append("- [Figure " + it["id"] + "](" + SITE_URL + "/en/figure/" + it["id"] + "/)"
                         + (" — " + meta if meta else ""))
     en_lines += ["", "## Using the interactive gallery", "",
-                 "- Gallery home: " + SITE_URL + "/ — filter by dominant colour, geographic scope, visual style and upload date; 30 per page.",
+                 "- English gallery: " + SITE_URL + "/en/figures/ — search and filter by geographic scope and visual style, sort by date, size or closest colour; 24 per page.",
+                 "- Chinese gallery: " + SITE_URL + "/ — filter by dominant colour, scope, style and upload date; 30 per page.",
                  "- Search: " + SITE_URL + "/search/?q=<keyword> matches id, DOI and tags.",
-                 "- Colour Lab: " + SITE_URL + "/color-lab/ — crop an image, list its dominant colours as HEX, replace a colour and preview colour-vision simulations locally in the browser.",
+                 "- English Colour Lab: " + SITE_URL + "/en/color-lab/ — crop a figure, list its dominant colours as HEX, replace a colour and preview colour-vision simulations locally in the browser.",
+                 "- Chinese Colour Lab: " + SITE_URL + "/color-lab/ — the same browser tool with a Chinese interface.",
                  "- Mapping notes: " + SITE_URL + "/guide/ — practical notes on scientific map-making.",
-                 "- Detail pages: " + SITE_URL + "/<id>/ — original image, tags, source DOI, upload date and dominant colours.",
-                 "- Scope and style values in the interactive gallery use their original tag names; the filter links from /en/ encode them automatically.",
+                 "- English detail pages: " + SITE_URL + "/en/figure/<id>/ — full-resolution image, English tags, source DOI, upload date and dominant colours.",
+                 "- Chinese detail pages: " + SITE_URL + "/<id>/ — original image, Chinese tags, source DOI and dominant colours.",
                  "",
                  "## Citation and copyright", "",
                  "- Figures remain the copyright of their original authors and publishers; reuse requires following the original paper's licence.",
@@ -1167,7 +1216,7 @@ def main() -> int:
         d.mkdir(parents=True, exist_ok=True)
         (d / "index.html").write_text(build_detail(cfg, items, i, abs_base=sources[active]["base"]), encoding="utf-8")
     from build_en import build_en_pages
-    build_en_pages(cfg, items, img_base, sources)
+    build_en_pages(cfg, items, img_base, sources, active=active, minify_js=minify_js)
     build_seo_files(cfg, items, sources, active, guide_posts)
 
     # 404 页：noindex + 回首页/搜索入口（nginx 需 error_page 404 /404.html 配合）

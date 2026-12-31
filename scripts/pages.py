@@ -92,7 +92,7 @@ def _render(name: str, **values) -> str:
                   lambda m: str(values.get(m.group(1), m.group(0))), _tpl(name))
 
 
-def nav_html(cfg: dict, up: str = "", active: str = "") -> str:
+def nav_html(cfg: dict, up: str = "", active: str = "", en_href: str = "") -> str:
     """顶部菜单栏：整体移植自 MacroBiodiv 站点的 .mnav（样式同源）。
     「色彩实验」（/color-lab/）与「全站统计」（/statistics/）已实装；
     active 传页面对应的菜单键（如 "stats" / "about"）时该项 accent 常亮并带 aria-current。"""
@@ -140,6 +140,7 @@ def nav_html(cfg: dict, up: str = "", active: str = "") -> str:
         ICO_PALETTE=ICO_PALETTE, ICO_GUIDE=ICO_GUIDE, ICO_STAT=ico_stat,
         ICO_ABOUT=ico_about, ICO_CARET=ico_caret, ICO_GLOBE=ico_globe,
         ICO_MB=ico_mb, ICO_MENU=ico_menu, ICO_TOOLS=ico_tools, ICO_GEOSCI=ico_geosci,
+        EN_HREF=(en_href or (up + "en/")),
     )
 
 
@@ -158,6 +159,7 @@ def page_shell(
     active_nav: str = "",
     up_override: str | None = None,
     bare: bool = False,
+    en_path: str = "",
 ) -> str:
     # up_override：错误页专用。404 由 nginx error_page 内部重定向，浏览器地址
     # 停留在原始路径（可能是 /a/b/ 任意深度），相对资源路径必然断链，只有
@@ -197,9 +199,14 @@ def page_shell(
     llms_links = (f'<link rel="alternate" type="text/plain" href="{SITE_URL}/llms.txt" title="llms.txt">'
                   f'<link rel="alternate" type="text/plain" href="{SITE_URL}/llms-full.txt" title="llms-full.txt">'
                   f'<link rel="alternate" type="text/plain" href="{SITE_URL}/llms-en.txt" title="llms-en.txt">')
-    # 只有已有英文对应的两个页面（首页 / 关于本站）声明 hreflang；其余中文页不虚构配对
+    # 只有已有英文对应页的中文页才声明 hreflang（首页 / 关于本站 / 有英文记录的图详情页），
+    # 其余中文页不虚构配对
     alternates = ""
-    if og_url == SITE_URL + "/":
+    if en_path:
+        alternates = (f'<link rel="alternate" hreflang="zh-CN" href="{og_url}">'
+                      f'<link rel="alternate" hreflang="en" href="{SITE_URL}{en_path}">'
+                      f'<link rel="alternate" hreflang="x-default" href="{og_url}">')
+    elif og_url == SITE_URL + "/":
         alternates = (f'<link rel="alternate" hreflang="zh-CN" href="{SITE_URL}/">'
                       f'<link rel="alternate" hreflang="en" href="{SITE_URL}/en/">'
                       f'<link rel="alternate" hreflang="x-default" href="{SITE_URL}/">')
@@ -220,7 +227,7 @@ def page_shell(
         V_CSS=asset_ver("style.css"), V_FAV=asset_ver("favicon.png"),
         V_JS=asset_ver("gallery.js"),
         V_MOTION=asset_ver("motion.js"),
-        NAV=nav_html(cfg, up, active_nav),
+        NAV=nav_html(cfg, up, active_nav, en_href=en_path),
         BODY_OUTER=body_outer, BODY_INNER=body_inner, GH=gh,
         FOOTER_TITLE=esc(cfg["title"]), FOOTER_SUBTITLE=esc(cfg["subtitle"]),
         REPO_URL="https://github.com/{}/{}".format(
@@ -686,7 +693,8 @@ def build_detail(cfg: dict, items: list[dict], idx: int, abs_base: str) -> str:
                       meta_desc=detail_desc, head_extra=head,
                       og_type="article",
                       og_url=f"{SITE_URL}/{it['id']}/",
-                      extra_assets=["image-lightbox.js"])
+                      extra_assets=["image-lightbox.js"],
+                      en_path=f"/en/figure/{it['id']}/")
 
 
 def build_search_page(cfg: dict, items: list[dict]) -> str:
@@ -726,7 +734,7 @@ def build_colorlab_page(cfg: dict, items: list[dict]) -> str:
 <div class="clayout">
   <section class="cl-stage-col">
     <div class="cl-toolbar">
-      <span class="searchbox"><input id="cl-id" class="search" type="search" placeholder="输入图片 id（如 c29fd21ed1）…" autocomplete="off"><button id="cl-load" type="button">载入</button></span>
+      <span class="searchbox"><input id="cl-id" class="search" type="search" placeholder="图片 ID: c29fd21ed1" autocomplete="off"><button id="cl-load" type="button">载入</button></span>
       <button id="cl-random" class="cl-btn" type="button">随机来一张</button>
     </div>
     <div class="cl-meta" id="cl-meta" hidden></div>
@@ -820,7 +828,8 @@ def build_colorlab_page(cfg: dict, items: list[dict]) -> str:
                       meta_desc=cl_desc,
                       og_url=f"{SITE_URL}/color-lab/",
                       head_extra=head,
-                      extra_assets=["gallery-data.js"])
+                      extra_assets=["gallery-data.js"],
+                      en_path="/en/color-lab/")
 
 
 def build_stats_page(cfg: dict, items: list[dict]) -> str:
@@ -907,7 +916,7 @@ def build_stats_page(cfg: dict, items: list[dict]) -> str:
     return page_shell(cfg, "全站统计", body, depth=1,
                       extra_assets=["stats-data.js", "stats.js"], active_nav="stats",
                       meta_desc=stats_desc,
-                      og_url=f"{SITE_URL}/statistics/", head_extra=head)
+                      og_url=f"{SITE_URL}/statistics/", en_path="/en/statistics/", head_extra=head)
 
 
 def render_about_page(cfg: dict, doc: str) -> str:
@@ -1051,6 +1060,7 @@ def render_guide_article(cfg: dict, posts: list[dict], i: int) -> str:
         cfg, f'{p["title"]} · {cfg["title"]}', body, depth=2,
         meta_desc=p["summary"], og_type="article", og_image=p["og_image"],
         og_url=url, head_extra=head,
+        en_path=f"/en/guide/{p['slug']}/",
         extra_assets=["article-toc.js", "code-block.js", "image-lightbox.js"],
         active_nav="guide", bare=True)
 
@@ -1119,11 +1129,13 @@ def render_guide_list(cfg: dict, posts: list[dict]) -> str:
     head += '<script type="application/ld+json">' + ld_json(bc) + "</script>"
     return page_shell(cfg, f"制图经验 · {cfg['title']}", body, depth=1,
                       meta_desc=f"地学科研制图经验整理，共 {len(posts)} 篇。",
-                      og_url=SITE_URL + "/guide/", active_nav="guide", head_extra=head)
+                      og_url=SITE_URL + "/guide/", en_path="/en/guide/",
+                      active_nav="guide", head_extra=head)
 
 
 def render_404(cfg: dict) -> str:
     """404 页：noindex + 回首页/搜索入口（nginx 需 error_page 404 /404.html 配合）。"""
+    head = ('<meta name="robots" content="noindex, nofollow">'
+            '<script>if (/^\\/en(?:\\/|$)/.test(location.pathname)) location.replace("/en/404.html");</script>')
     return page_shell(cfg, "页面不存在", _tpl("404.html"), meta_desc="页面不存在",
-                      head_extra='<meta name="robots" content="noindex, nofollow">',
-                      up_override="/")
+                      head_extra=head, up_override="/")
