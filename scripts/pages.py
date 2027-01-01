@@ -635,7 +635,10 @@ def build_detail(cfg: dict, items: list[dict], idx: int, abs_base: str) -> str:
         "author": AUTHOR_LD,
         "publisher": {"@type": "Organization", "name": cfg.get("title", "GeoSciPlot"),
                       "url": SITE_URL},
+        "isPartOf": {"@type": "CollectionPage", "name": "GeoSciPlot", "url": SITE_URL + "/"},
     }
+    if added:
+        image_obj["datePublished"] = added
     # DOI → isBasedOn / creditText：明确图件取自原论文，版权归原论文作者与出版方，
     # 避免把收录整理者误当成图表原作者（比只写 author 更符合学术图片语义）
     if doi:
