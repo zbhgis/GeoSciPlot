@@ -690,6 +690,7 @@ def build_detail(cfg: dict, items: list[dict], idx: int, abs_base: str) -> str:
     }
     if added:
         webpage["datePublished"] = added
+        webpage["dateModified"] = added
     webpage_ld = ld_json(webpage)
     head = (f'{og_meta}<script type="application/ld+json">{image_ld}</script>'
             f'<script type="application/ld+json">{webpage_ld}</script>'
@@ -824,6 +825,7 @@ def build_colorlab_page(cfg: dict, items: list[dict]) -> str:
         "operatingSystem": "Any modern web browser",
         "browserRequirements": "Requires JavaScript",
         "offers": {"@type": "Offer", "price": "0", "priceCurrency": "CNY"},
+        "isAccessibleForFree": True,
         "inLanguage": "zh-CN",
         "isPartOf": {"@type": "WebSite", "@id": f"{SITE_URL}/#website",
                      "name": cfg.get("title", "GeoSciPlot"), "url": f"{SITE_URL}/"},
@@ -906,7 +908,7 @@ def build_stats_page(cfg: dict, items: list[dict]) -> str:
     <div class="st-cloud" id="st-tcloud"></div></section>
 </div>
 <p class="st-cta">想找某张图？<a href="../search/">去全站搜索</a>，或回<a href="../">图库首页</a>按标签浏览，去<a href="../color-lab/">色彩实验</a>取色调色。</p>"""
-    stats_desc = "图库全站统计：收录量、画幅构成、上传节奏、标签词云与热门图片浏览榜"
+    stats_desc = "GeoSciPlot 图库全站统计：收录量、画幅构成、上传节奏、标签词云与热门图片浏览榜，一览地学科研绘图参考图库的数据分布与更新趋势。"
     stats_ld = ld_json({
         "@context": "https://schema.org",
         "@type": "WebPage",
@@ -937,11 +939,12 @@ def render_about_page(cfg: dict, doc: str) -> str:
 </div>"""
     # AboutPage + 主站同一 Person 实体：搜索引擎/AI 引擎可把「关于」页
     # 认定为作者与站点归属的规范说明页（E-E-A-T）
+    about_desc = "关于 GeoSciPlot：了解站点定位、图件数据来源、原论文版权与引用说明，以及地学科研绘图参考图库的收录原则与使用方式。"
     about_ld = ld_json({
         "@context": "https://schema.org", "@type": "AboutPage",
         "name": f"关于本站 · {cfg.get('title', 'GeoSciPlot')}",
         "url": SITE_URL + "/about/",
-        "description": "关于 GeoSciPlot：站点定位、数据来源、图片版权与引用说明。",
+        "description": about_desc,
         "inLanguage": "zh-CN",
         "mainEntity": AUTHOR_LD,
         "isPartOf": {"@type": "WebSite", "@id": SITE_URL + "/#website",
@@ -949,7 +952,7 @@ def render_about_page(cfg: dict, doc: str) -> str:
     })
     head = '<script type="application/ld+json">' + about_ld + "</script>"
     return page_shell(cfg, "关于本站", body, depth=1,
-                      meta_desc="关于 GeoSciPlot：站点定位、数据来源、图片版权与引用说明。",
+                      meta_desc=about_desc,
                       og_url=SITE_URL + "/about/", active_nav="about", head_extra=head)
 
 
@@ -1135,7 +1138,7 @@ def render_guide_list(cfg: dict, posts: list[dict]) -> str:
     }
     head += '<script type="application/ld+json">' + ld_json(bc) + "</script>"
     return page_shell(cfg, f"制图经验 · {cfg['title']}", body, depth=1,
-                      meta_desc=f"地学科研制图经验整理，共 {len(posts)} 篇。",
+                      meta_desc=f"GeoSciPlot 地学科研制图经验整理，共 {len(posts)} 篇：涵盖期刊图表配色、多面板布局、地图投影与出图规范等实用指南。",
                       og_url=SITE_URL + "/guide/", en_path="/en/guide/",
                       active_nav="guide", head_extra=head)
 

@@ -1266,6 +1266,7 @@ def build_colorlab_en(cfg: dict, sources: list[dict], active: int = 0, minify_js
         "operatingSystem": "Any modern web browser",
         "browserRequirements": "Requires JavaScript",
         "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
+        "isAccessibleForFree": True,
         "inLanguage": "en",
         "isPartOf": {"@type": "WebSite", "@id": SITE_URL + "/#website",
                      "name": cfg.get("title", "GeoSciPlot"), "url": SITE_URL + "/"},
