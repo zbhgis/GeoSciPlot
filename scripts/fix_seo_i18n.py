@@ -681,6 +681,45 @@ def geo_figure_title(doc: str, rel: str, loc: str) -> str | None:
     return suffix
 
 
+def enrich_geo_schema(doc: str) -> tuple[str, int]:
+    """Normalize figure ImageObject author/publisher and free-tool flags across locales."""
+    org = {"@type": "Organization", "name": "GeoSciPlot", "url": SITE_URL}
+    pat = re.compile(
+        r'(<script[^>]*type=["\']application/ld\+json["\'][^>]*>)(.*?)(</script>)',
+        re.S | re.I,
+    )
+
+    def repl(m: re.Match) -> str:
+        try:
+            data = json.loads(m.group(2))
+        except Exception:
+            return m.group(0)
+        nodes = data if isinstance(data, list) else [data]
+        changed = False
+        for node in nodes:
+            if not isinstance(node, dict):
+                continue
+            typ = node.get("@type")
+            types = typ if isinstance(typ, list) else [typ]
+            if "ImageObject" in types:
+                pub = node.get("publisher")
+                if isinstance(pub, dict) and pub.get("@type") == "Person":
+                    if not node.get("author"):
+                        node["author"] = pub
+                    node["publisher"] = org
+                    changed = True
+            if "WebApplication" in types and "isAccessibleForFree" not in node:
+                node["isAccessibleForFree"] = True
+                changed = True
+        if not changed:
+            return m.group(0)
+        out = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")
+        return m.group(1) + out + m.group(3)
+
+    new = pat.sub(repl, doc)
+    return new, (1 if new != doc else 0)
+
+
 def process_page(path: Path, stats: dict) -> None:
     file_url, split_local, url_exists = _load_rail_helpers()
     rel = "/".join(path.relative_to(SITE).parts)
@@ -708,6 +747,9 @@ def process_page(path: Path, stats: dict) -> None:
         if upgraded != doc:
             stats["main_upgraded"] += 1
             doc = upgraded
+        doc, schema_changed = enrich_geo_schema(doc)
+        if schema_changed:
+            stats["schema_pages"] += 1
 
     title_m = re.search(r"<title>(.*?)</title>", doc, re.S | re.I)
     desc_m = re.search(r'<meta\s+name="description"\s+content="([^"]*)"', doc, re.I)
@@ -765,7 +807,7 @@ def process_page(path: Path, stats: dict) -> None:
 def main() -> int:
     stats = {"pages": 0, "changed": 0, "hreflang_pages": 0,
              "title_changed": 0, "desc_changed": 0, "main_upgraded": 0,
-             "og_pages": 0, "search_action_pages": 0}
+             "og_pages": 0, "search_action_pages": 0, "schema_pages": 0}
     for path in sorted(SITE.rglob("*.html")):
         if "/assets/" in path.as_posix():
             continue
@@ -774,7 +816,8 @@ def main() -> int:
     print(f"· SEO/i18n 规范化：{stats['changed']}/{stats['pages']} 页更新"
           f"（hreflang {stats['hreflang_pages']}，OG {stats['og_pages']}，"
           f"SearchAction {stats['search_action_pages']}，标题 {stats['title_changed']}，"
-          f"描述 {stats['desc_changed']}，main 地标 {stats['main_upgraded']}）")
+          f"描述 {stats['desc_changed']}，main 地标 {stats['main_upgraded']}，"
+          f"结构化数据 {stats.get('schema_pages', 0)}）")
     return 0
 
 
