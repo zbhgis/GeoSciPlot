@@ -24,6 +24,98 @@ HREFLANG = {"zh": "zh-CN", "en": "en", "es": "es", "fr": "fr"}
 TITLE_MAX = 75
 DESC_MAX = 160
 
+# GSC Image Metadata 告警修复（2027-01）：图版 ImageObject 的创作者/许可/授权页/版权声明。
+# 创作者与许可来自 meta/crossref_metadata.json（Crossref 元数据；arXiv 条目手工补录），
+# 许可与授权页指向原始论文页，版权归原论文作者与出版方，绝不把收录站写成创作者。
+MAIN_LICENSE = {
+    "zh": "https://www.zbhgis.com/about#licensing",
+    "en": "https://www.zbhgis.com/en/about#licensing",
+    "es": "https://www.zbhgis.com/es/acerca#licensing",
+    "fr": "https://www.zbhgis.com/fr/a-propos#licensing",
+}
+OWN_CREATOR = {
+    "@type": "Person",
+    "@id": "https://www.zbhgis.com/about#person",
+    "name": "ZBHGIS",
+    "alternateName": "浩瀚地学",
+    "url": "https://www.zbhgis.com/en/about",
+}
+
+
+def _norm_ref_doi(v: str) -> str:
+    return re.sub(r"^https?://(?:dx\.)?doi\.org/", "", str(v or "").strip(), flags=re.I).lower()
+
+
+def _load_crossref() -> dict[str, dict]:
+    path = ROOT / "meta" / "crossref_metadata.json"
+    if not IS_GEO or not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+    out: dict[str, dict] = {}
+    for key, val in data.items():
+        if isinstance(val, dict):
+            out[_norm_ref_doi(val.get("doiUrl") or key)] = val
+    return out
+
+
+GEO_CROSSREF = _load_crossref()
+
+
+def _geo_figure_fields(meta: dict, lang: str) -> dict:
+    authors = [a for a in (meta.get("authors") or []) if isinstance(a, dict) and a.get("@type") == "Person" and a.get("name")]
+    creator = authors[:3] or [{
+        "@type": "Organization",
+        "name": meta.get("publisher") or "Original authors and publisher",
+    }]
+    doi_url = str(meta.get("doiUrl") or "")
+    cc = next((u for u in (meta.get("licenses") or []) if "creativecommons.org" in str(u).lower()), None)
+    if cc and cc.startswith("http://creativecommons.org/"):
+        cc = "https://" + cc[len("http://"):]
+    year = str(meta.get("year") or "")
+    pub = str(meta.get("publisher") or "")
+    year_pub = " ".join(x for x in (year, pub) if x)
+    if lang == "zh":
+        notice = f"© {year_pub}。图表版权归原论文作者与出版方所有。".strip()
+        credit = f"图表引自原论文（{doi_url}）"
+    elif lang == "es":
+        notice = f"© {year_pub}. Figura del artículo citado; los derechos de autor pertenecen a los autores originales y a la editorial.".strip()
+        credit = f"Figura del artículo citado ({doi_url})"
+    elif lang == "fr":
+        notice = f"© {year_pub}. Figure issue de l’article cité ; les droits d’auteur appartiennent aux auteurs originaux et à l’éditeur.".strip()
+        credit = f"Figure issue de l’article cité ({doi_url})"
+    else:
+        notice = f"© {year_pub}. Figure from the cited paper; copyright belongs to the original authors and publisher.".strip()
+        credit = f"Figure from the cited paper ({doi_url})"
+    return {
+        "creator": creator,
+        "creditText": credit,
+        # 有 CC 许可时直接标 CC URL；否则指向原文页（许可/权利说明所在处），不伪造许可证。
+        "license": cc or doi_url,
+        "acquireLicensePage": doi_url,
+        "copyrightNotice": notice,
+        "isBasedOn": doi_url,
+    }
+
+
+def _geo_own_logo_fields(loc: str) -> dict:
+    lic = MAIN_LICENSE.get(loc, MAIN_LICENSE["zh"])
+    notice = {
+        "zh": "© 2027 GeoSciPlot / ZBHGIS。保留所有权利。",
+        "en": "© 2027 GeoSciPlot / ZBHGIS. All rights reserved.",
+        "es": "© 2027 GeoSciPlot / ZBHGIS. Todos los derechos reservados.",
+        "fr": "© 2027 GeoSciPlot / ZBHGIS. Tous droits réservés.",
+    }.get(loc, "© 2027 GeoSciPlot / ZBHGIS. All rights reserved.")
+    return {
+        "creator": dict(OWN_CREATOR),
+        "creditText": "GeoSciPlot / ZBHGIS",
+        "copyrightNotice": notice,
+        "license": lic,
+        "acquireLicensePage": lic,
+    }
+
 
 # --------------------------------------------------------------------------
 # path / language helpers (keep in sync with inject_rail_lang.py)
@@ -681,36 +773,79 @@ def geo_figure_title(doc: str, rel: str, loc: str) -> str | None:
     return suffix
 
 
-def enrich_geo_schema(doc: str) -> tuple[str, int]:
-    """Normalize figure ImageObject author/publisher and free-tool flags across locales."""
+def enrich_geo_schema(doc: str, page_loc: str = "zh") -> tuple[str, int]:
+    """Normalize figure ImageObject author/publisher and enrich Image Metadata fields.
+
+    Adds creator / creditText / license / acquireLicensePage / copyrightNotice to every
+    ImageObject: figure records get original-author + Crossref/DOI credit; site logo gets
+    the site's own copyright statement. Runs for zh/en/es/fr pages after every build.
+    """
     org = {"@type": "Organization", "name": "GeoSciPlot", "url": SITE_URL}
     pat = re.compile(
         r'(<script[^>]*type=["\']application/ld\+json["\'][^>]*>)(.*?)(</script>)',
         re.S | re.I,
     )
 
+    def fill(node: dict, fields: dict, keep: set[str] | None = None) -> bool:
+        changed = False
+        keep = keep or set()
+        for key, val in fields.items():
+            if key in keep:
+                continue
+            if not node.get(key):
+                node[key] = val
+                changed = True
+        return changed
+
     def repl(m: re.Match) -> str:
         try:
             data = json.loads(m.group(2))
         except Exception:
             return m.group(0)
-        nodes = data if isinstance(data, list) else [data]
         changed = False
-        for node in nodes:
-            if not isinstance(node, dict):
-                continue
-            typ = node.get("@type")
-            types = typ if isinstance(typ, list) else [typ]
-            if "ImageObject" in types:
-                pub = node.get("publisher")
-                if isinstance(pub, dict) and pub.get("@type") == "Person":
-                    if not node.get("author"):
-                        node["author"] = pub
-                    node["publisher"] = org
+
+        def walk(obj) -> None:
+            nonlocal changed
+            if isinstance(obj, dict):
+                typ = obj.get("@type")
+                types = typ if isinstance(typ, list) else [typ]
+                if "ImageObject" in types and (
+                        obj.get("url") or obj.get("contentUrl") or obj.get("isBasedOn")):
+                    existing_lic = obj.get("license")
+                    if isinstance(existing_lic, str) and existing_lic.startswith("http://creativecommons.org/"):
+                        obj["license"] = "https://" + existing_lic[len("http://"):]
+                        changed = True
+                    pub = obj.get("publisher")
+                    if isinstance(pub, dict) and pub.get("@type") == "Person":
+                        if not obj.get("author"):
+                            obj["author"] = pub
+                        obj["publisher"] = org
+                        changed = True
+                    node_lang = str(obj.get("inLanguage") or page_loc).lower()
+                    lang = "zh" if node_lang.startswith("zh") else (
+                        "es" if node_lang.startswith("es") else (
+                            "fr" if node_lang.startswith("fr") else "en"))
+                    ref = _norm_ref_doi(str(obj.get("isBasedOn") or ""))
+                    meta = GEO_CROSSREF.get(ref) if ref else None
+                    if meta:
+                        keep = {"creditText"} if obj.get("creditText") else set()
+                        changed = fill(obj, _geo_figure_fields(meta, lang), keep) or changed
+                    elif str(obj.get("url") or "").endswith("/assets/logo.png"):
+                        own_fields = _geo_own_logo_fields(lang)
+                        changed = fill(obj, own_fields) or changed
+                        if obj.get("copyrightNotice") != own_fields["copyrightNotice"]:
+                            obj["copyrightNotice"] = own_fields["copyrightNotice"]
+                            changed = True
+                if "WebApplication" in types and "isAccessibleForFree" not in obj:
+                    obj["isAccessibleForFree"] = True
                     changed = True
-            if "WebApplication" in types and "isAccessibleForFree" not in node:
-                node["isAccessibleForFree"] = True
-                changed = True
+                for v in obj.values():
+                    walk(v)
+            elif isinstance(obj, list):
+                for v in obj:
+                    walk(v)
+
+        walk(data)
         if not changed:
             return m.group(0)
         out = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")
@@ -747,7 +882,7 @@ def process_page(path: Path, stats: dict) -> None:
         if upgraded != doc:
             stats["main_upgraded"] += 1
             doc = upgraded
-        doc, schema_changed = enrich_geo_schema(doc)
+        doc, schema_changed = enrich_geo_schema(doc, loc or "zh")
         if schema_changed:
             stats["schema_pages"] += 1
 
