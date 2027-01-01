@@ -1222,6 +1222,10 @@ def main() -> int:
     # 404 页：noindex + 回首页/搜索入口（nginx 需 error_page 404 /404.html 配合）
     (SITE / "404.html").write_text(render_404(cfg), encoding="utf-8")
 
+    # SEO/i18n 规范化：四语互指 hreflang + title/description 长度（先于 rail 注入以同步 .gz）
+    from fix_seo_i18n import main as fix_seo_i18n
+    fix_seo_i18n()
+
     # 右侧工具栏语言切换（zh/en/es/fr 全站 .fab 最上方）
     from inject_rail_lang import inject_rail_lang
 

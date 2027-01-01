@@ -233,6 +233,7 @@ def page_shell(
         REPO_URL="https://github.com/{}/{}".format(
             esc(cfg.get("owner") or "OWNER"), esc(cfg["repo"])),
         EXTRA_SCRIPTS=extra_scripts, MAIN_ATTR=main_attr,
+        MAIN_TAG="div" if bare else "main",
     )
 
 
@@ -430,9 +431,9 @@ def build_index(cfg: dict, items: list[dict], img_base: str) -> str:
   + '</span>' + STATE_PRESTATE)}
 </div>
 
-<main class="grid" id="grid">
+<div class="grid" id="grid">
 {chr(10).join(card_html(it, img_base) for it in first_page)}
-</main>
+</div>
 <p class="empty" id="empty" role="status">没有符合条件的图片</p>
 
 <div class="pgbar">
@@ -644,8 +645,11 @@ def build_detail(cfg: dict, items: list[dict], idx: int, abs_base: str) -> str:
         image_obj["creditText"] = f"图表引自原论文（{doi_link}）；版权归原论文作者与出版方所有"
     image_ld = ld_json(image_obj)
     # 详情页 title 语义优先：标签（主题 · 类型）打头，末尾带图 id。
-    # 仅用标签会大量撞标题（同主题同类型的图很多），id 让每条 title 唯一。
-    title_text = (f"{sem} · 图 {it['id']} · 地学科研绘图参考" if sem
+    # 仅用标签会大量撞标题（同主题同类型的图很多），id 让每条 title 唯一；
+    # 最多取 2 个标签，避免把全部 scope+style 拼进 <title> 导致 SERP 截断。
+    primary_tags = (scope + style)[:2]
+    short_sem = " · ".join(primary_tags)
+    title_text = (f"{short_sem} · 图 {it['id']} · 地学科研绘图参考" if short_sem
                   else f"图 {it['id']} · 地学科研绘图参考")
     og_meta = (f'<meta property="og:image" content="{esc(disp_url)}">'
                f'<meta property="og:image:width" content="{dw}">'
@@ -1006,14 +1010,14 @@ def render_guide_article(cfg: dict, posts: list[dict], i: int) -> str:
     body = f"""<div class="wk-shell" id="main" tabindex="-1">
 <aside class="wk-side"><div class="wk-side-in"><nav class="wk-side-nav">
 <div class="wk-side-hd">文章导航</div>{side_rows}</nav></div></aside>
-<main class="wk-main"><article>
+<div class="wk-main"><article>
 <h1 class="wk-deco wk-h1">{esc(p["title"])}</h1>
 <div class="wk-tagsrow"><span class="wk-tag">{esc(p["month"])}</span></div>
 <div class="wk-meta"><a href="https://github.com/zbhgis" target="_blank" rel="noopener" title="作者 GitHub 主页">{ico_user}zbhgis 浩瀚地学</a><span>{ico_doc}{p["words"]} 字</span><span>{ico_clock}约 {p["reading"]} 分钟</span>{rstyle_toggle("plain")}</div>
 <div class="wk-dates"><span>创建于 <time datetime="{p["date"]}">{p["date"]}</time></span></div>
 <div class="wk-content">{p["doc"]}</div>
 <nav class="wk-prevnext" aria-label="文章导航">{pn_cell(prev_p, False)}{pn_cell(next_p, True)}</nav>
-</article></main>
+</article></div>
 <aside class="wk-toc"><div class="wk-toc-in"><h4 class="wk-side-hd">此页内容</h4><nav>{toc_rows}</nav></div></aside>
 </div>"""
     url = SITE_URL + f"/guide/{p['slug']}/"

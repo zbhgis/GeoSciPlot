@@ -173,9 +173,11 @@ def _en_shell(cfg: dict, en: dict, *, title: str, desc: str, path: str, body: st
 </nav>
 </header>"""
     fab = f"""<div class="fab">
-<button type="button" class="tbtn" id="themeBtn" title="{esc(nav["theme"])}" aria-label="{esc(nav["theme"])}"><svg class="ic-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="3.6"/><path stroke-linecap="round" d="M12 2.8v2.2m0 14v2.2M21.2 12H19M5 12H2.8m14.5 6.2-1.6-1.6M8.3 8.3 6.7 6.7m10.8 0-1.6 1.6M8.3 15.7l-1.6 1.6"/></svg><svg class="ic-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.354 15.354A9 9 0 0 1 8.646 3.646 9.003 9.003 0 0 0 12 21a9.003 9.003 0 0 0 8.354-5.646z"/></svg></button>
-<button type="button" class="tbtn tbtn-fs" id="fsBtn" title="{esc(nav["font"])}" aria-label="{esc(nav["font"])}">A</button>
+<a class="tbtn" href="/en/search/" title="Search the site" aria-label="Search the site"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.2"/><path d="M10.2 10.2 14 14"/></svg></a>
+<a class="tbtn" href="/en/" title="{esc(nav["home"])}" aria-label="{esc(nav["home"])}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 8 8 3l5.5 5M4 7v6h8V7"/></svg></a>
 <a class="tbtn" href="https://github.com/{esc(cfg.get("owner") or "zbhgis")}/{esc(cfg["repo"])}" target="_blank" rel="noopener" title="{esc(nav["github"])}" aria-label="{esc(nav["github"])}">{_icon("github")}</a>
+<button type="button" class="tbtn tbtn-fs" id="fsBtn" title="{esc(nav["font"])}" aria-label="{esc(nav["font"])}">A</button>
+<button type="button" class="tbtn" id="themeBtn" title="{esc(nav["theme"])}" aria-label="{esc(nav["theme"])}"><svg class="ic-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="3.6"/><path stroke-linecap="round" d="M12 2.8v2.2m0 14v2.2M21.2 12H19M5 12H2.8m14.5 6.2-1.6-1.6M8.3 8.3 6.7 6.7m10.8 0-1.6 1.6M8.3 15.7l-1.6 1.6"/></svg><svg class="ic-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.354 15.354A9 9 0 0 1 8.646 3.646 9.003 9.003 0 0 0 12 21a9.003 9.003 0 0 0 8.354-5.646z"/></svg></button>
 <button type="button" class="tbtn" id="topBtn" title="{esc(nav["top"])}" aria-label="{esc(nav["top"])}"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13.5v-9M4.5 8 8 4.5 11.5 8"/></svg></button>
 </div>"""
     footer = f"""<footer class="site">
@@ -750,8 +752,15 @@ def build_figure_detail(cfg: dict, it: dict, items: list[dict], img_base: str, s
             {"@type": "ListItem", "position": 3, "name": f"Geoscience figure {fid}", "item": f"{SITE_URL}/en/figure/{fid}/"},
         ],
     }
-    title_tag = (f"{' · '.join(tags_en)} — Geoscience figure {fid} | GeoSciPlot" if tags_en
-                 else f"Geoscience figure {fid} | GeoSciPlot")
+    # 最多 2 个标签，保证 <title> 不超过 ~65 字符；放不下时回落到 1 个标签或仅图号。
+    fig_suffix = f"Figure {fid} | GeoSciPlot"
+    title_tag = fig_suffix
+    for n in (2, 1):
+        if len(tags_en) >= n:
+            cand = f"{' · '.join(tags_en[:n])} — {fig_suffix}"
+            if len(cand) <= 65:
+                title_tag = cand
+                break
     scripts = _fallback_script(img_base, sources)
     og_full = full_src if full_src.startswith(("http://", "https://")) else (SITE_URL + full_src if full_src else "")
     return _en_shell(cfg, en, title=title_tag, desc=desc,
@@ -880,14 +889,14 @@ def build_guide_en(cfg: dict, en: dict, img_base: str) -> list[str]:
             for lv, hid, txt in p["toc"])
         body = f"""<div class="wk-shell">
 {side_nav(p["slug"])}
-<main class="wk-main"><article>
+<div class="wk-main"><article>
 <h1 class="wk-deco wk-h1">{esc(p["title"])}</h1>
 <div class="wk-tagsrow"><span class="wk-tag">{esc(p["month"])}</span></div>
 <div class="wk-meta"><a href="https://github.com/zbhgis" target="_blank" rel="noopener" title="Author on GitHub">{_G_ICO_USER}ZBHGIS</a><span>{_G_ICO_DOC}{p["words"]} words</span><span>{_G_ICO_CLOCK}about {p["reading"]} min read</span></div>
 <div class="wk-dates"><span>Published <time datetime="{esc(p["date"])}">{esc(p["date"])}</time></span></div>
 <div class="wk-content">{p["doc"]}</div>
 <nav class="wk-prevnext" aria-label="Guide navigation">{pn_cell(prev_p, False)}{pn_cell(next_p, True)}</nav>
-</article></main>
+</article></div>
 <aside class="wk-toc"><div class="wk-toc-in"><h4 class="wk-side-hd">On this page</h4><nav>{toc_rows}</nav></div></aside>
 </div>"""
         ld_w = {
