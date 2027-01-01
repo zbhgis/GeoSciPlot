@@ -1063,7 +1063,7 @@ def main() -> int:
         # 再原样重建，site_trash 随每次构建增长。空库时 live 为空集，全部照搬。
         live = {it["id"] for it in items}
         for d in SITE.iterdir():
-            if (d.is_dir() and d.name not in ("assets", "images", "search", "color-lab", "statistics", "about", "guide", "en")
+            if (d.is_dir() and d.name not in ("assets", "images", "search", "color-lab", "statistics", "about", "guide", "en", "es", "fr")
                     and d.name not in live
                     and (d / "index.html").exists()):
                 trash.mkdir(parents=True, exist_ok=True)
