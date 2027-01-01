@@ -1222,6 +1222,12 @@ def main() -> int:
     # 404 页：noindex + 回首页/搜索入口（nginx 需 error_page 404 /404.html 配合）
     (SITE / "404.html").write_text(render_404(cfg), encoding="utf-8")
 
+    # 右侧工具栏语言切换（zh/en/es/fr 全站 .fab 最上方）
+    from inject_rail_lang import inject_rail_lang
+
+    rail_stats = inject_rail_lang()
+    print(f"· 语言切换按钮 {rail_stats['injected']} 页（同步 .gz {rail_stats['gz']}）")
+
     # 自检门禁：?v= / item 文件 / DOI 形态 / gallery-data 一致性（--no-verify 应急跳过）
     marker = SITE / ".no-verify-skip"
     if args.no_verify:
