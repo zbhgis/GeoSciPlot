@@ -18,6 +18,11 @@ ES_REPL = [
         "> Galería curada de figuras publicadas en artículos de ciencias de la Tierra para inspirar el diseño, la composición y la paleta de colores. Cada registro enlaza con su DOI de origen\n"
         "> y reúne etiquetas de alcance geográfico, etiquetas de estilo visual y una paleta de colores dominantes extraída.",
     ),
+    ("ID de búsqueda/DOI/palabra clave de etiqueta…", "Buscar por ID, DOI o etiqueta…"),
+    ("Cifras de búsqueda", "Buscar figuras"),
+    ("cifras de búsqueda", "buscar figuras"),
+    ("Pagina anterior", "Página anterior"),
+    ("Pagina siguiente", "Página siguiente"),
 ]
 
 FR_REPL = [
@@ -40,10 +45,63 @@ FR_REPL = [
         "Une galerie de référence organisée de figures",
         "Une galerie de référence de figures",
     ),
+    ("Chiffres de recherche", "Rechercher des figures"),
+    ("Chiffre aléatoire", "Figure aléatoire"),
+    ("Aucun chiffre", "Aucune figure"),
+    ("Chiffres associés", "Figures associées"),
+    ("Chiffre géoscientifique", "Figure géoscientifique"),
+    ("chiffre géoscientifique", "figure géoscientifique"),
+    ("un chiffre", "une figure"),
+    ("Un chiffre", "Une figure"),
+    ("du chiffre", "de la figure"),
+    ("le chiffre", "la figure"),
+    ("ce chiffre", "cette figure"),
+    ("GÉOSCIPLOTE", "GeoSciPlot"),
+    ("figures issus", "figures issues"),
+    ("figures publiés", "figures publiées"),
+    ("Figures associés", "Figures associées"),
 ]
 
 # In scientific French, "figure" (not "figurine", a statuette) is the correct term.
 FIGURINE_RE = re.compile(r"\bfigurine(s?)\b", re.I)
+ES_CIFRA_RE = re.compile(r"\b([Cc])ifra(s?)\b")
+FR_CHIFFRE_RE = re.compile(r"\b([Cc])hiffre(s?)\b")
+
+# Tag / facet labels shared by the gallery chips, JSON-LD and llms payloads.
+ES_TAG_FIX = [
+    ("oceano global", "océano global"),
+    ("europa", "Europa"),
+    ("porcelana (vertical)", "China (vertical)"),
+    ("hemisferio", "Hemisferio"),
+    ("zona costera", "Zona costera"),
+    ("Alcanzar por determinar", "Alcance por determinar"),
+    ("Paneles multitipo", "Paneles de varios tipos"),
+    ("Paneles monotipo", "Paneles de un solo tipo"),
+    ("bivariado", "Bivariado"),
+    ("Mapa del sitio de muestreo", "Mapa de sitios de muestreo"),
+    ("multivariado", "Multivariado"),
+    ("diagrama conceptual 3D", "Diagrama conceptual 3D"),
+    ("Con carta latitudinal", "Con gráfico latitudinal"),
+    ("Con tabla longitudinal", "Con gráfico longitudinal"),
+    ("exageración vertical 3D", "Exageración vertical 3D"),
+    ("Figura compuesta de múltiples paneles.", "Figura compuesta de múltiples paneles"),
+]
+FR_TAG_FIX = [
+    ("Plan du site de prélèvement", "Carte des sites d’échantillonnage"),
+    ("Avec carte latitudinale", "Avec graphique latitudinal"),
+    ("Avec diagramme longitudinal", "Avec graphique longitudinal"),
+    ("Palette d'aménagement du territoire", "Palette d’occupation des sols"),
+]
+
+
+def _fix_cifra(m: re.Match) -> str:
+    head = "F" if m.group(1) != "f" else "f"
+    return head + "igura" + m.group(2)
+
+
+def _fix_chiffre(m: re.Match) -> str:
+    head = "F" if m.group(1) != "f" else "f"
+    return head + "igure" + m.group(2)
 
 
 def _fix_figurine(m: re.Match) -> str:
@@ -89,6 +147,11 @@ def main() -> int:
                 s = s.replace(a, b)
             if loc == "fr":
                 s = FIGURINE_RE.sub(_fix_figurine, s)
+                s = FR_CHIFFRE_RE.sub(_fix_chiffre, s)
+            else:
+                s = ES_CIFRA_RE.sub(_fix_cifra, s)
+            for a, b in (ES_TAG_FIX if loc == "es" else FR_TAG_FIX):
+                s = s.replace(a, b)
             if s != orig:
                 f.write_text(s, encoding="utf-8")
                 sync_gz(f)

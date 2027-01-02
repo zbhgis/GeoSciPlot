@@ -8,6 +8,7 @@ then syncs existing .gz siblings so nginx gzip_static stays consistent.
 from __future__ import annotations
 
 import gzip
+import hashlib
 import html
 import json
 import re
@@ -860,6 +861,11 @@ def process_page(path: Path, stats: dict) -> None:
     rel = "/".join(path.relative_to(SITE).parts)
     doc = path.read_text(encoding="utf-8")
     orig = doc
+    # 静态本地化壳页不会逐页重建：logo 资源更新后同步刷新 ?v=，避免 OG/JSON-LD 引用旧版本号
+    logo_file = SITE / "assets" / "logo.png"
+    if logo_file.is_file():
+        logo_ver = hashlib.sha1(logo_file.read_bytes()).hexdigest()[:8]
+        doc = re.sub(r"(/assets/logo\.png)\?v=[0-9a-f]{8}", rf"\g<1>?v={logo_ver}", doc)
     loc, url = file_url(path)
     key = None
     if rel != "404.html" and not rel.endswith("/404.html"):

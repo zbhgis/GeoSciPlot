@@ -1068,22 +1068,27 @@ def main() -> int:
                     pass
 
     (SITE / "assets").mkdir(parents=True, exist_ok=True)
-    GENERATED = {"style.css", "gallery.js", "gallery-data.js", "stats-data.js"}  # 由下方 write_text 生成，不做裸拷贝
+    GENERATED = {"style.css", "gallery.js", "gallery-data.js", "stats-data.js", "logo-sm.png"}  # 由下方生成，不做裸拷贝
     for f in (ROOT / "assets_src").glob("*"):
         if f.is_file() and f.name not in GENERATED:
             minify_asset(f, SITE / "assets" / f.name)   # js/css 构建期注释剥离，其余原样拷贝
-    # logo-sm.png：首页 h1 用的 2 倍高分小图（高 ≤116px + 256 色量化，~10KB）。
-    # 250KB 的 logo.png 只留给 og:image 兜底（爬虫侧偶尔取），页面首载不再付全尺寸
+    # logo-sm.png：首页 h1 用的 2 倍高分小图（高 ≤116px + 256 色量化，~8KB）。
+    # 优先用 assets_src/logo-sm.png（入库预生成，无 Pillow 也能稳定产出小图）；
+    # 缺失时才走 Pillow 生成，最后才回退原图。logo.png 仅留给 og:image / JSON-LD。
     logo_src = ASSETS_SRC / "logo.png"
-    try:
-        from PIL import Image
-        with Image.open(logo_src) as im:
-            im = im.copy()
-            im.thumbnail((400, 116), Image.LANCZOS)
-            im.quantize(colors=256, method=Image.FASTOCTREE).save(
-                SITE / "assets" / "logo-sm.png", "PNG", optimize=True)
-    except Exception:
-        shutil.copyfile(logo_src, SITE / "assets" / "logo-sm.png")
+    logo_sm_src = ASSETS_SRC / "logo-sm.png"
+    if logo_sm_src.is_file():
+        shutil.copyfile(logo_sm_src, SITE / "assets" / "logo-sm.png")
+    else:
+        try:
+            from PIL import Image
+            with Image.open(logo_src) as im:
+                im = im.copy()
+                im.thumbnail((400, 116), Image.LANCZOS)
+                im.quantize(colors=256, method=Image.FASTOCTREE).save(
+                    SITE / "assets" / "logo-sm.png", "PNG", optimize=True)
+        except Exception:
+            shutil.copyfile(logo_src, SITE / "assets" / "logo-sm.png")
     if args.preview:
         # 仅预览构建复制图片副本（生产走 GitHub 链接，本站不分发图片）。
         # 只带「预览真正直载的档位」：缩略图 + 展示档 + 无展示档条目的小图原图
@@ -1148,6 +1153,12 @@ def main() -> int:
         "window.GALLERY = " + json.dumps(inline, ensure_ascii=False) + ";\n" + minify_js(JS),
         encoding="utf-8")
 
+    # 本地化图库脚本：与中文 gallery.js 同源，UI 文案按语言替换、标签通过 GSP_EN.tags 翻译、
+    # 卡片链接指向 /<loc>/figure/<id>/，使 en/es/fr 首页可复用同一套交互逻辑。
+    from gallery_intl import write_intl_gallery_js
+    for _loc in ("en", "es", "fr"):
+        write_intl_gallery_js(SITE, _loc, minify_js)
+
     # 全量元数据：首页网格与全站搜索浮层共用这一份数据（详情页没有内嵌数据，
     # 靠它实现跨页搜索）。检索 haystack 不再写盘，由 gallery.js 在客户端用 id/DOI/
     # 日期/标签/主色 hex 现拼（与旧 haystack 字段顺序一致），避免下发重复文本。
@@ -1210,6 +1221,11 @@ def main() -> int:
         (d / "index.html").write_text(build_detail(cfg, items, i, abs_base=sources[active]["base"]), encoding="utf-8")
     from build_en import build_en_pages
     build_en_pages(cfg, items, img_base, sources, active=active, minify_js=minify_js)
+    # 本地化页面模板对齐：/en /es /fr 的统计、搜索、图详情、指南详情、颜色实验
+    # 复用中文动态模板与本地化脚本（build_en 的旧静态模板会被覆盖）。
+    from align_localized_pages import align_geo as _align_localized_pages
+    _align_stats = _align_localized_pages()
+    print(f"· 本地化页面模板对齐：{_align_stats}")
     build_seo_files(cfg, items, sources, active, guide_posts)
 
     # 404 页：noindex + 回首页/搜索入口（nginx 需 error_page 404 /404.html 配合）
@@ -1224,6 +1240,20 @@ def main() -> int:
 
     rail_stats = inject_rail_lang()
     print(f"· 语言切换按钮 {rail_stats['injected']} 页（同步 .gz {rail_stats['gz']}）")
+
+    # 顶部语言切换统一为四语下拉（zh/en/es/fr 全站一致）
+    from normalize_lang_switch import Normalizer as _NormalizeLangSwitch
+    _NormalizeLangSwitch(SITE, "https://geosciplot.zbhgis.com").process()
+
+    # 本地化顶部导航与中文结构对齐（面包屑 + 四项主导航，保持仅语言变化）
+    from normalize_localized_nav import main as _normalize_localized_nav
+    import sys as _sys
+    _old_argv = _sys.argv[:]
+    _sys.argv = ["normalize_localized_nav", "--site", str(SITE)]
+    try:
+        _normalize_localized_nav()
+    finally:
+        _sys.argv = _old_argv
 
     # 自检门禁：?v= / item 文件 / DOI 形态 / gallery-data 一致性（--no-verify 应急跳过）
     marker = SITE / ".no-verify-skip"

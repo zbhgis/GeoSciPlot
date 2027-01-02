@@ -160,6 +160,7 @@ def page_shell(
     up_override: str | None = None,
     bare: bool = False,
     en_path: str = "",
+    no_gallery: bool = False,
 ) -> str:
     # up_override：错误页专用。404 由 nginx error_page 内部重定向，浏览器地址
     # 停留在原始路径（可能是 /a/b/ 任意深度），相对资源路径必然断链，只有
@@ -194,6 +195,11 @@ def page_shell(
     # shell.html 里灯箱挂载的内联脚本随之包进 DOMContentLoaded（依赖此时序）
     extra_scripts = "".join(
         f'<script defer src="{up}assets/{a}?v={asset_ver(a)}"></script>' for a in (extra_assets or []))
+    # gallery.js 只为有 window.GALLERY 的页面（首页/搜索/色彩实验/图详情）服务；
+    # 无 GALLERY 配置的静态页（制图经验列表、关于本站）加载后会在首行直接 return，
+    # 这里不再白下发 40KB 脚本，与本地化页面的脚本资源量保持一致。
+    gallery_script = "" if no_gallery else (
+        f'<script defer src="{up}assets/gallery.js?v={asset_ver("gallery.js")}"></script>')
     # GEO：每页 head 声明 llms.txt / llms-full.txt，AI 引擎从任意落地页都能发现
     # 语义索引；llms.txt 内部再指向全文（两层结构与 MacroBiodiv 对齐）
     llms_links = (f'<link rel="alternate" type="text/plain" href="{SITE_URL}/llms.txt" title="llms.txt">'
@@ -232,7 +238,7 @@ def page_shell(
         FOOTER_TITLE=esc(cfg["title"]), FOOTER_SUBTITLE=esc(cfg["subtitle"]),
         REPO_URL="https://github.com/{}/{}".format(
             esc(cfg.get("owner") or "OWNER"), esc(cfg["repo"])),
-        EXTRA_SCRIPTS=extra_scripts, MAIN_ATTR=main_attr,
+        EXTRA_SCRIPTS=extra_scripts, GALLERY_SCRIPT=gallery_script, MAIN_ATTR=main_attr,
         MAIN_TAG="div" if bare else "main",
     )
 
@@ -957,7 +963,8 @@ def render_about_page(cfg: dict, doc: str) -> str:
     head = '<script type="application/ld+json">' + about_ld + "</script>"
     return page_shell(cfg, "关于本站", body, depth=1,
                       meta_desc=about_desc,
-                      og_url=SITE_URL + "/about/", active_nav="about", head_extra=head)
+                      og_url=SITE_URL + "/about/", active_nav="about", head_extra=head,
+                      no_gallery=True)
 
 
 # 渲染颜色切换（MacroBiodiv 每周速递同款五档圆点，2026-10-22 补齐）：
@@ -1144,7 +1151,7 @@ def render_guide_list(cfg: dict, posts: list[dict]) -> str:
     return page_shell(cfg, f"制图经验 · {cfg['title']}", body, depth=1,
                       meta_desc=f"GeoSciPlot 地学科研制图经验整理，共 {len(posts)} 篇：涵盖期刊图表配色、多面板布局、地图投影与出图规范等实用指南。",
                       og_url=SITE_URL + "/guide/", en_path="/en/guide/",
-                      active_nav="guide", head_extra=head)
+                      active_nav="guide", head_extra=head, no_gallery=True)
 
 
 def render_404(cfg: dict) -> str:

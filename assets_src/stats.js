@@ -14,6 +14,15 @@
   if (!grid) return;
 
   const el = (id) => document.getElementById(id);
+  /* 多语言：默认中文兜底；本地化页面在 stats.js 前注入 window.STATS_L10N */
+  const L = window.STATS_L10N || {};
+  const t = (k, d) => (Object.prototype.hasOwnProperty.call(L, k) ? L[k] : d);
+  const tf = (k, d, vars) => String(t(k, d)).replace(/\{(\w+)\}/g,
+    (_, name) => (vars[name] !== undefined ? vars[name] : "{" + name + "}"));
+  const FIG_BASE = window.STATS_BASE || "../";
+  const tagLabel = (v) => (window.GSP_EN && window.GSP_EN.tags && window.GSP_EN.tags[v]) || v;
+  const arLabel = (v) => t("ar." + v, v);
+  const famLabel = (v) => t("fam." + v, v === "其他" ? t("other", "其他") : v);
   /* HTML 转义：标签是人工录入文本，进 innerHTML 前必须转义文本与属性两处 */
   const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
     .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -47,14 +56,15 @@
   }
 
   /* ── 筛选控件：选项来自全量数据 ── */
-  function fillSelect(sel, values) {
+  function fillSelect(sel, values, labelFn) {
     /* label 由筛选行的 .flabel 承担，首项只写「全部」 */
-    sel.innerHTML = `<option value="*">全部</option>` +
-      values.map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
+    const lab = labelFn || ((v) => v);
+    sel.innerHTML = `<option value="*">${esc(t("all", "全部"))}</option>` +
+      values.map((v) => `<option value="${esc(v)}">${esc(lab(v))}</option>`).join("");
   }
-  fillSelect(el("st-scope"), [...new Set(DATA.flatMap((d) => d.sc || []))].sort());
-  fillSelect(el("st-style"), [...new Set(DATA.flatMap((d) => d.st || []))].sort());
-  fillSelect(el("st-ar"), [...new Set(DATA.map((d) => d.ar).filter(Boolean))].sort());
+  fillSelect(el("st-scope"), [...new Set(DATA.flatMap((d) => d.sc || []))].sort(), tagLabel);
+  fillSelect(el("st-style"), [...new Set(DATA.flatMap((d) => d.st || []))].sort(), tagLabel);
+  fillSelect(el("st-ar"), [...new Set(DATA.map((d) => d.ar).filter(Boolean))].sort(), arLabel);
 
   function filtered() {
     /* 时间筛选按上传日期（ad）做年月日比较。ad 目前都是完整日期（YYYY-MM-DD），
@@ -160,14 +170,14 @@
        不用成员均值：浅色成员会把整族拉淡（实测蓝→#8da0b6 灰蓝、
        青→#e2f1f5、黄/红→#fffffe 近白），环形图与图例、按钮对不上。 */
     let rows = Object.keys(fams)
-      .map((k) => ({ k, n: fams[k], c: FAM_SWATCH[k] }))
+      .map((k) => ({ k, label: famLabel(k), n: fams[k], c: FAM_SWATCH[k] }))
       .sort((a, b) => b.n - a.n || a.k.localeCompare(b.k));
     /* 超过 6 族时合并长尾为「其他」（灰阶），中心合计仍是全量口径 */
     const nTypes = rows.length;
     if (rows.length > 6) {
       const restN = rows.slice(6).reduce((s, r) => s + r.n, 0);
       rows = rows.slice(0, 6);
-      if (restN > 0) rows.push({ k: "其他", n: restN, c: "var(--faint)" });
+      if (restN > 0) rows.push({ k: "其他", label: t("other", "其他"), n: restN, c: "var(--faint)" });
     }
     renderDonut(el("st-donut"), rows, nTypes);
 
@@ -177,11 +187,11 @@
     const note = el("st-bl-note");
     const dropped = allBlocked + noColor;
     if (BL.fams.length && allBlocked) {
-      note.textContent = "已屏蔽 " + allBlocked + " 张（主色全部命中屏蔽色族）"
-        + (noColor ? "，另 " + noColor + " 张无主色数据" : "");
+      note.textContent = tf("blockedBoth", "已屏蔽 {n} 张（主色全部命中屏蔽色族）", { n: allBlocked })
+        + (noColor ? tf("blockedExtra", "，另 {m} 张无主色数据", { m: noColor }) : "");
       note.hidden = false;
     } else if (dropped) {
-      note.textContent = noColor + " 张无主色数据，未计入";
+      note.textContent = tf("blockedNoColor", "{n} 张无主色数据，未计入", { n: noColor });
       note.hidden = false;
     } else note.hidden = true;
   }
@@ -213,7 +223,7 @@
     });
     const rows = Object.keys(fams).map((k) => {
       const o = fams[k];
-      return { k, n: o.n, c: rgb2hex(o.r / o.m, o.g / o.m, o.b / o.m) };
+      return { k, label: famLabel(k), n: o.n, c: rgb2hex(o.r / o.m, o.g / o.m, o.b / o.m) };
     }).sort((a, b) => b.n - a.n || a.k.localeCompare(b.k));
     renderBars(el("st-bars"), rows);
   }
@@ -221,13 +231,14 @@
      行键可带 r.c 色板（高频颜色卡显示具体色号）── */
   function renderBars(box, rows) {
     box.innerHTML = "";
-    if (!rows.length) { box.innerHTML = '<p class="st-none">无数据</p>'; return; }
+    if (!rows.length) { box.innerHTML = `<p class="st-none">${esc(t("nodata", "无数据"))}</p>`; return; }
     const max = Math.max(...rows.map((r) => r.n));
     box.innerHTML = rows.map((r) => {
       const w = Math.max(2, Math.round((r.n / max) * 100));
-      return `<div class="st-row"><span class="st-k${r.mono ? " mono" : ""}" title="${esc(r.k)}">`
+      const label = r.label || r.k;
+      return `<div class="st-row"><span class="st-k${r.mono ? " mono" : ""}" title="${esc(label)}">`
         + (r.c ? `<i class="st-sw" style="background:${r.c}"></i>` : "")
-        + `${esc(r.k)}</span>`
+        + `${esc(label)}</span>`
         + `<span class="st-bar"><i style="width:${w}%"></i></span>`
         + `<span class="st-n">${r.n}</span></div>`;
     }).join("");
@@ -238,16 +249,17 @@
      rows.length 会少计，中心「N 类」标注用真实类目数） ── */
   function renderDonut(box, rows, nTypes) {
     box.innerHTML = "";
-    if (!rows.length) { box.innerHTML = '<p class="st-none">无数据</p>'; return; }
+    if (!rows.length) { box.innerHTML = `<p class="st-none">${esc(t("nodata", "无数据"))}</p>`; return; }
     const total = rows.reduce((s, r) => s + r.n, 0);
     let acc = 0;
     const segs = rows.map((r, i) => {
       const pct = (r.n / total) * 100;
       const off = 25 - acc;               // 25 = 把起点从 3 点钟转到 12 点钟
       acc += pct;
+      const label = r.label || r.k;
       return `<circle class="seg" data-i="${i}" cx="18" cy="18" r="15.9155"`
         + ` style="stroke:${r.c || col(i)};stroke-dasharray:${pct} ${100 - pct};stroke-dashoffset:${off}"`
-        + `><title>${esc(r.k)} · ${r.n} 张（${Math.round(pct)}%）</title></circle>`;
+        + `><title>${esc(tf("donutTitle", "{label} · {n} 张（{pct}%）", { label, n: r.n, pct: Math.round(pct) }))}</title></circle>`;
     }).join("");
     /* 图例百分数用最大余数法（MacroBiodiv 同款同修）：逐项四舍五入合计 99/101 */
     const floors = rows.map((r) => Math.floor((r.n / total) * 100));
@@ -255,15 +267,16 @@
     rows.map((r, i) => [(r.n / total) * 100 - Math.floor((r.n / total) * 100), i])
       .sort((a, b) => b[0] - a[0])
       .forEach(([_, i]) => { if (left > 0) { floors[i] += 1; left -= 1; } });
-    const legend = rows.map((r, i) =>
-      `<div class="st-lg" data-i="${i}" style="--lc:${r.c || col(i)}"><i></i>`
-      + `<span title="${esc(r.k)}">${esc(r.k)}</span><b>${r.n}</b><em>${floors[i]}%</em></div>`
-    ).join("");
-    box.innerHTML = `<svg viewBox="0 0 36 36" role="img" aria-label="主色构成（按色族归类）">`
+    const legend = rows.map((r, i) => {
+      const label = r.label || r.k;
+      return `<div class="st-lg" data-i="${i}" style="--lc:${r.c || col(i)}"><i></i>`
+        + `<span title="${esc(label)}">${esc(label)}</span><b>${r.n}</b><em>${floors[i]}%</em></div>`;
+    }).join("");
+    box.innerHTML = `<svg viewBox="0 0 36 36" role="img" aria-label="${esc(t("donutAria", "主色构成（按色族归类）"))}">`
       + `<circle cx="18" cy="18" r="15.9155" style="fill:none;stroke:var(--line);stroke-width:3.6"/>`
       + segs
       + `<text x="18" y="16.6" text-anchor="middle" class="don-v">${total}</text>`
-      + `<text x="18" y="21.2" text-anchor="middle" class="don-k">张 · ${nTypes || rows.length} 类</text></svg>`
+      + `<text x="18" y="21.2" text-anchor="middle" class="don-k">${esc(tf("donutCenter", "张 · {types} 类", { types: nTypes || rows.length }))}</text></svg>`
       + `<div class="st-legend">${legend}</div>`;
     const segEls = [...box.querySelectorAll(".seg")];
     const lgEls = [...box.querySelectorAll(".st-lg")];
@@ -296,7 +309,7 @@
       byDay[k] = (byDay[k] || 0) + 1;
     });
     const days = Object.keys(byDay).sort();
-    if (!days.length) { box.innerHTML = '<p class="st-none">无上传日期数据</p>'; return; }
+    if (!days.length) { box.innerHTML = `<p class="st-none">${esc(t("noUpload", "无上传日期数据"))}</p>`; return; }
     const t0 = new Date(days[0] + "T00:00:00Z");
     const N = Math.max(1, Math.round((new Date(days[days.length - 1] + "T00:00:00Z") - t0) / 864e5));
     const W = Math.max(320, box.clientWidth || 640), H = 200;
@@ -355,7 +368,7 @@
         const b = box.getBoundingClientRect();
         const r = h.getBoundingClientRect();
         const x = Math.max(46, Math.min(b.width - 46, r.left + r.width / 2 - b.left));
-        tip.innerHTML = `<b>${p.k.slice(5)}</b> · 累计 ${p.n} 张（+${p.add}）`;
+        tip.innerHTML = `<b>${p.k.slice(5)}</b> · ${esc(tf("growthTip", "累计 {n} 张（+{add}）", { n: p.n, add: p.add }))}`;
         tip.style.left = x + "px";
         tip.style.top = (r.top - b.top) + "px";
         tip.style.opacity = 1;
@@ -375,7 +388,7 @@
      椭圆系数按容器实测宽高归一，宽卡铺满不留大片空白 ── */
   function renderCloud(box, rows) {
     box.innerHTML = "";
-    if (!rows.length) { box.innerHTML = '<p class="st-none">无数据</p>'; return; }
+    if (!rows.length) { box.innerHTML = `<p class="st-none">${esc(t("nodata", "无数据"))}</p>`; return; }
     const W = Math.max(280, box.clientWidth), H = Math.max(200, box.clientHeight);
     const small = W < 480;
     const data = rows.slice(0, small ? 16 : 32);
@@ -410,8 +423,9 @@
       const size = Math.round(11 + k * (small ? 17 : 23));  // 11–34px
       const s = document.createElement("span");
       s.className = "st-w";
-      s.textContent = r.k;
-      s.title = r.k + " × " + r.n;
+      const label = r.label || r.k;
+      s.textContent = label;
+      s.title = label + " × " + r.n;
       s.style.fontSize = size + "px";
       s.style.color = TCOL[tier(i)];
       s.style.opacity = TOP[tier(i)];
@@ -457,15 +471,15 @@
 
   function render() {
     const list = filtered();
-    el("st-count").textContent = `命中 ${list.length} / ${DATA.length} 张`;
+    el("st-count").textContent = tf("count", "命中 {n} / {total} 张", { n: list.length, total: DATA.length });
     el("st-empty").hidden = list.length > 0;
     grid.style.visibility = list.length ? "visible" : "hidden";
 
     renderGrowth(el("st-growth"), list);
     renderColorCard(list);
     renderColorBars(list);                   // 高频颜色：具体色号出现次数 Top 10
-    renderCloud(el("st-scloud"), countBy(list, (d) => d.sc, 20));
-    renderCloud(el("st-tcloud"), countBy(list, (d) => d.st, 34));
+    renderCloud(el("st-scloud"), countBy(list, (d) => d.sc, 20).map((r) => ({ ...r, label: tagLabel(r.k) })));
+    renderCloud(el("st-tcloud"), countBy(list, (d) => d.st, 34).map((r) => ({ ...r, label: tagLabel(r.k) })));
   }
 
   /* ── hero 总览（全量口径）── */
@@ -495,31 +509,33 @@
             const meta = DATA.find((m) => m.id === id);
             /* 双轨标签（scope+style）作副行，无标签回落上传日期 */
             const tags = meta ? (meta.sc || []).concat(meta.st || []) : [];
-            const sub = tags.join(" · ") || (meta && meta.ad) || "";
+            const sub = tags.map(tagLabel).join(" · ") || (meta && meta.ad) || "";
             return { id, ok: !!meta, n: x.views || 0, sub, rnd: Math.random() };
           })
           .filter((r) => r.ok);
         countUp(viewsEl, rows.reduce((s, r) => s + r.n, 0));
         const top = rows.slice().sort((a, b) => b.n - a.n || a.rnd - b.rnd).slice(0, 5);
-        if (!top.length) { rankBox.innerHTML = '<p class="st-none">暂无浏览数据</p>'; return; }
+        if (!top.length) { rankBox.innerHTML = `<p class="st-none">${esc(t("noViewData", "暂无浏览数据"))}</p>`; return; }
         const max = top[0].n || 1;
+        const figWord = t("figure", "图");
         rankBox.innerHTML = top.map((r, i) => {
           const medal = i === 0 ? " top" : i < 3 ? " pod" : "";
+          const figLabel = figWord + " " + esc(r.id);
           return `<div class="st-rank${medal}" style="--w:${Math.max(6, Math.round((r.n / max) * 100))}%">`
             + `<span class="rk">${i + 1}</span>`
-            + `<span class="tt"><a href="../${r.id}/" title="图 ${esc(r.id)}">图 ${esc(r.id)}</a>`
+            + `<span class="tt"><a href="${FIG_BASE}${esc(r.id)}/" title="${figLabel}">${figWord} ${esc(r.id)}</a>`
             + `<small>${esc(r.sub) || "—"}</small></span>`
-            + `<span class="n">${r.n} 次</span></div>`;
+            + `<span class="n">${esc(tf("viewUnit", "{n} 次", { n: r.n }))}</span></div>`;
         }).join("");
       })
       .catch(() => {
         viewsEl.textContent = "—";
-        rankBox.innerHTML = '<p class="st-none">浏览数据获取失败（统计服务不可达）</p>';
+        rankBox.innerHTML = `<p class="st-none">${esc(t("viewFail", "浏览数据获取失败（统计服务不可达）"))}</p>`;
       });
   } else {
     viewsEl.textContent = "—";
-    viewsEl.title = "部署后按访客实际浏览计入";
-    rankBox.innerHTML = '<p class="st-none">本地预览无浏览统计（部署后按访客实际浏览计入）</p>';
+    viewsEl.title = t("viewTitle", "部署后按访客实际浏览计入");
+    rankBox.innerHTML = `<p class="st-none">${esc(t("viewPreview", "本地预览无浏览统计（部署后按访客实际浏览计入）"))}</p>`;
   }
 
   /* ── 明暗主题切换后重绘（SVG 颜色构建时写死，换主题需重建）── */

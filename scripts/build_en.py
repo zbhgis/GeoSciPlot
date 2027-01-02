@@ -301,6 +301,172 @@ def _fx_ticker(pairs: list[tuple[str, int]], head: str = "ARCHIVE / STYLE INDEX"
             f'<div class="fx-ticker-view"><div class="fx-ticker-track">{group}{group}</div></div></div>\n')
 
 
+def _full_gallery_chips(en: dict, values: Counter, key: str) -> str:
+    def chip_btn(name: str, n: int) -> str:
+        return (f'<button type="button" class="chip" data-v="{esc(name)}" aria-pressed="false">'
+                f'{esc(_tag_en(en, name) or "Other")}<i class="n">{n}</i></button>')
+
+    acts = (
+        '<button type="button" class="chip chip-act" data-act="all">All</button>'
+        '<button type="button" class="chip chip-act" data-act="invert">Invert</button>'
+        '<button type="button" class="chip chip-act" data-act="strict" data-on="false" aria-pressed="false" '
+        'title="Strict mode: every tag carried by a figure must be selected; figures with any unselected tag are excluded">Strict</button>'
+    )
+    rows = ["".join(chip_btn(name, n) for name, n in
+                    sorted(values.items(), key=lambda kv: (-kv[1], str(kv[0])))), acts]
+    inner = "".join(
+        f'  <div class="chips-row{" chips-act-row" if i == len(rows) - 1 else ""}">\n    '
+        + "\n    ".join([r] if isinstance(r, str) else r) + '\n  </div>\n'
+        for i, r in enumerate(rows)
+    )
+    # rows[0] is one assembled string; wrap it into the same two-level layout as pages.chips.
+    inner = (f'  <div class="chips-row">\n    ' + rows[0] + '\n  </div>\n'
+             f'  <div class="chips-row chips-act-row">\n    {acts}\n  </div>\n')
+    return f'<div class="chips" data-key="{key}">\n{inner}</div>'
+
+
+def _full_gallery_card(en: dict, item: dict, img_base: str) -> str:
+    scope = [str(t) for t in (item.get("scope") or [])]
+    style = [str(t) for t in (item.get("style") or [])]
+    raw_tags = scope + style
+    labels = [(_tag_en(en, t) or "Other") for t in raw_tags]
+    cap = " · ".join(labels) if labels else "—"
+    w, h = int(item.get("width") or 0), int(item.get("height") or 0)
+    dims = f' width="{w}" height="{h}"' if w and h else ""
+    thumb = str(item.get("thumb") or "")
+    src = f' src="{esc(img_base + "/" + thumb)}"' if thumb else ""
+    badges = ("".join(f'<i class="sc">{esc(_tag_en(en, t) or "Other")}</i>' for t in scope)
+              + "".join(f'<i>{esc(_tag_en(en, t) or "Other")}</i>' for t in style)) or '<i class="none">—</i>'
+    return f"""  <a class="card" href="/en/figure/{esc(item['id'])}/" data-id="{esc(item['id'])}" title="{esc(cap)}">
+    <span class="c-covbox"><img{src} data-rel="{esc(item.get('thumb'))}"{dims} alt="{esc(cap)}" loading="lazy"></span>
+    <span class="cap"><span class="tags">{badges}</span></span>
+  </a>"""
+
+
+def _full_gallery_body(en: dict, cfg: dict, items: list[dict], img_base: str) -> str:
+    scope_counter = Counter(str(t) for it in items for t in (it.get("scope") or []))
+    style_counter = Counter(str(t) for it in items for t in (it.get("style") or []))
+    ordered = sorted(items, key=lambda it: (str(it.get("added") or ""), str(it.get("id") or "")), reverse=True)
+    first_page = ordered[:30]
+    site = en["site"]
+    home = en["home"]
+    logo = f"/assets/logo-sm.png?v={asset_ver('logo-sm.png')}"
+    repo = f"https://github.com/{cfg.get('owner') or 'zbhgis'}/{cfg['repo']}"
+    ticker_pairs = [(_tag_en(en, t) or "Other", n) for t, n in style_counter.most_common(8)]
+    ticker = _fx_ticker(ticker_pairs, "ARCHIVE / STYLE INDEX")
+
+    def chips(values: Counter, key: str) -> str:
+        return _full_gallery_chips(en, values, key)
+
+    pg_ico_l = ('<svg class="ico ico-l" viewBox="0 0 16 16" fill="none" stroke="currentColor" '
+                'stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+                '<path d="M10 3 5 8l5 5"/></svg>')
+    pg_ico_r = ('<svg class="ico ico-r" viewBox="0 0 16 16" fill="none" stroke="currentColor" '
+                'stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+                '<path d="M6 3l5 5-5 5"/></svg>')
+    cards = "\n".join(_full_gallery_card(en, it, img_base) for it in first_page)
+    return f"""<header class="site">
+  <p class="kicker">TOOLS · GEOSCIPLOT</p>
+  <h1><img class="logo" src="{esc(logo)}" alt="GeoSciPlot logo">{esc(site["title"])}</h1>
+  <a class="gh-note" href="{esc(repo)}" rel="noopener" target="_blank" title="View the image source files on GitHub">
+    <span>Images are stored on <b>GitHub</b>; GitHub access is required to view them (open the repository).</span></a>
+  <p class="lede">{esc(home["lede"])}</p>
+</header>
+
+{ticker}
+<div class="toolbar">
+  <span class="searchbox"><svg class="sic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.2"/><path d="M10.2 10.2 14 14"/></svg><input id="q" class="search" type="search" placeholder="Search id / DOI / tag keyword…" autocomplete="off"><button id="qBtn" type="button" title="Search" aria-label="Search">Search</button></span>
+  <select id="perpage" aria-label="Items per page">
+    <option value="20">20 per page</option>
+    <option value="30" selected>30 per page</option>
+    <option value="50">50 per page</option>
+  </select>
+  <button id="filterBtn" class="reset" aria-expanded="true" aria-controls="filters">Filters ▴</button>
+  <button id="reset" class="reset">Reset filters</button>
+</div>
+
+<div id="filters">
+<div class="fgroup"><span class="flabel">Colour</span><span class="colorbox"><input type="color" id="f-color" value="#ffffff" aria-label="Pick a filter colour" title="Pick a filter colour"><input id="f-colorhex" class="hexinp" placeholder="e.g. 1F4E79" maxlength="7" spellcheck="false" autocomplete="off"><button id="f-colorclear" class="reset" type="button" title="Clear colour filter" hidden>×</button></span> <span class="flabel" style="min-width:auto">Tolerance</span><input type="range" id="f-tol" class="tolrange" min="0" max="150" value="60" aria-label="Colour tolerance (RGB distance)"><span id="f-tolval">60</span> <span class="flabel" style="min-width:auto">Share ≥</span><input type="range" id="f-minpct" class="tolrange" min="0" max="100" value="0" aria-label="Minimum share of the matched colour"><span id="f-minpctval">0%</span></div>
+<div class="fgroup"><span class="flabel">Scope</span>{chips(scope_counter, "scope")}</div>
+<div class="fgroup"><span class="flabel">Style</span>{chips(style_counter, "style")}</div>
+<div class="fgroup"><span class="flabel">Uploaded</span><input type="date" id="f-from" class="dateinp">
+ <span class="flabel" style="min-width:auto">to</span>
+<input type="date" id="f-to" class="dateinp">
+ <span class="flabel" style="min-width:auto;margin-left:18px">Sort</span>
+ <span class="sorter" id="sortseg" role="group" aria-label="Sort" style="vertical-align:middle"><button type="button" data-sort="added" aria-pressed="true" title="Upload date new → old"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.8 7.3 8 10.5l3.2-3.2M3 13.5h10"/></svg><span>Newest</span></button><button type="button" data-sort="added_asc" aria-pressed="false" title="Upload date old → new"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13.5v-8M4.8 8.7 8 5.5l3.2 3.2M3 2.5h10"/></svg><span>Oldest</span></button><button type="button" data-sort="color" aria-pressed="false" title="Sort by closeness to the selected colour (pick a colour first)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="5.2"/><path d="M8 1.2v2.4M8 12.4v2.4M1.2 8h2.4M12.4 8h2.4"/></svg><span>Closest</span></button><button type="button" data-sort="random" aria-pressed="false" title="Random order"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4.5h2.2c3.2 0 4.6 7 7.6 7H14M2 11.5h2.2c1.3 0 2.2-.9 3-2M8.8 6.5c.8-1.1 1.7-2 3-2H14M12.3 3l1.7 1.5L12.3 6M12.3 10l1.7 1.5-1.7 1.5"/></svg><span>Random</span></button></span></div>
+</div>
+
+<div class="grid" id="grid">
+{cards}
+</div>
+<p class="empty" id="empty" role="status">No figures match the current filters</p>
+
+<div class="pgbar">
+  <button id="prev" type="button" title="Previous page">{pg_ico_l}Previous</button>
+  <span id="pgnums"></span>
+  <button id="next" type="button" title="Next page">Next{pg_ico_r}</button>
+  <span class="info" id="pageinfo" role="status">{max(1, -(-len(items) // 30))} pages</span>
+</div>
+
+<script>window.GALLERY_PAGE = 30;</script>"""
+
+
+def build_full_gallery_page(cfg: dict, items: list[dict], img_base: str, sources: list[dict],
+                            path: str = "/en/", active: str = "home", minify_js=None) -> str:
+    """Localized homepage using the same interactive gallery template as Chinese /."""
+    from gallery_intl import write_intl_gallery_js
+
+    en = load_en()
+    site = en["site"]
+    ordered = sorted(items, key=lambda it: (str(it.get("added") or ""), str(it.get("id") or "")), reverse=True)
+    write_intl_gallery_js(SITE, "en", minify_js)
+    body = _full_gallery_body(en, cfg, items, img_base)
+    is_figures = path.rstrip("/").endswith("/figures")
+    title = ("Figure Gallery — Earth-Science Figure Reference | " + cfg.get("title", "GeoSciPlot")
+             if is_figures else site["title_tag"])
+    desc = site["meta_description"] if not is_figures else f"Browse all {len(items)} figures in GeoSciPlot — search by DOI, scope, style, colour and upload date."
+
+    ld_site = {
+        "@context": "https://schema.org", "@type": "WebSite",
+        "@id": SITE_URL + "/en/#website" if not is_figures else SITE_URL + "/#website",
+        "name": cfg.get("title", "GeoSciPlot"),
+        "alternateName": "Earth-science figure reference gallery",
+        "url": SITE_URL + path,
+        "description": site["meta_description"],
+        "inLanguage": "en",
+        "isPartOf": {"@type": "WebSite", "@id": "https://www.zbhgis.com/#website",
+                     "name": "zbhgis", "url": "https://www.zbhgis.com/en"},
+        "publisher": _AUTHOR_EN,
+    }
+    list_items = []
+    for i, it in enumerate(ordered):
+        tags = [_tag_en(en, t) for t in ((it.get("scope") or []) + (it.get("style") or []))]
+        tags = [t for t in tags if t]
+        list_items.append({"@type": "ListItem", "position": i + 1,
+                           "name": " · ".join(tags) or f'Geoscience figure {it["id"]}',
+                           "url": f'{SITE_URL}/en/figure/{it["id"]}/'})
+    ld_col = {
+        "@context": "https://schema.org", "@type": "CollectionPage",
+        "@id": SITE_URL + path + "#page",
+        "name": "All figures in GeoSciPlot" if not is_figures else "GeoSciPlot figure gallery",
+        "description": desc, "url": SITE_URL + path, "inLanguage": "en",
+        "isPartOf": {"@type": "WebSite", "@id": SITE_URL + "/#website",
+                     "name": "GeoSciPlot", "url": SITE_URL + "/"},
+        "hasPart": {"@type": "ItemList", "name": "All figures in GeoSciPlot",
+                    "numberOfItems": len(ordered), "itemListElement": list_items},
+    }
+    cfg_json = json.dumps({"tags": en["tags"], "imgBase": img_base},
+                          ensure_ascii=True, separators=(",", ":")).replace("<", "\\u003c")
+    scripts = (
+        f'<script>window.GSP_EN = {cfg_json};</script>\n'
+        f'<script src="/assets/gallery-data.js?v={asset_ver("gallery-data.js")}"></script>\n'
+        f'<script defer src="/assets/gallery.en.js?v={asset_ver("gallery.en.js")}"></script>'
+    )
+    return _en_shell(cfg, en, title=title, desc=desc, path=path, body=body,
+                     active=active, body_class="", head_extra=_json_ld(ld_site) + _json_ld(ld_col),
+                     scripts=scripts)
+
+
 def build_home(cfg: dict, items: list[dict], img_base: str, sources: list[dict]) -> str:
     en = load_en()
     site = en["site"]
@@ -604,8 +770,7 @@ def build_gallery(cfg: dict, items: list[dict], img_base: str, sources: list[dic
     scripts = (
         _fallback_script(img_base, sources) + "\n"
         f'<script>window.GSP_EN = {cfg_json};</script>\n'
-        f'<script src="/assets/gallery-data.js?v={asset_ver("gallery-data.js")}"></script>\n'
-        f'<script defer src="/assets/en-figures.js?v={asset_ver("en-figures.js")}"></script>'
+        f'<script src="/assets/gallery-data.js?v={asset_ver("gallery-data.js")}"></script>'
     )
     return _en_shell(cfg, en,
                      title=f'Figure Gallery — Earth-Science Figure Reference | {cfg.get("title", "GeoSciPlot")}',
@@ -1320,9 +1485,13 @@ def build_en_pages(cfg: dict, items: list[dict], img_base: str, sources: list[di
     about_dir.mkdir(parents=True, exist_ok=True)
     figures_dir.mkdir(parents=True, exist_ok=True)
     colorlab_dir.mkdir(parents=True, exist_ok=True)
-    (en_dir / "index.html").write_text(build_home(cfg, items, img_base, sources), encoding="utf-8")
+    (en_dir / "index.html").write_text(
+        build_full_gallery_page(cfg, items, img_base, sources, path="/en/", active="home", minify_js=minify_js),
+        encoding="utf-8")
     (about_dir / "index.html").write_text(build_about(cfg), encoding="utf-8")
-    (figures_dir / "index.html").write_text(build_gallery(cfg, items, img_base, sources), encoding="utf-8")
+    (figures_dir / "index.html").write_text(
+        build_full_gallery_page(cfg, items, img_base, sources, path="/en/figures/", active="library", minify_js=minify_js),
+        encoding="utf-8")
     (colorlab_dir / "index.html").write_text(build_colorlab_en(cfg, sources, active, minify_js), encoding="utf-8")
     guide_urls = build_guide_en(cfg, en, img_base)
     stats_dir = en_dir / "statistics"
