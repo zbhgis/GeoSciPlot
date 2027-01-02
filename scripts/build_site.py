@@ -370,7 +370,9 @@ def build_seo_files(cfg: dict, items: list[dict], sources: list[dict], active: i
     for b in social_bots:
         parts += ["User-Agent: " + b, "Allow: /", "Disallow: /api/", ""]
     parts += ["Sitemap: " + SITE_URL + "/sitemap.xml",
-              "Sitemap: " + SITE_URL + "/sitemap-en.xml", ""]
+              "Sitemap: " + SITE_URL + "/sitemap-en.xml",
+              "Sitemap: " + SITE_URL + "/sitemap-es.xml",
+              "Sitemap: " + SITE_URL + "/sitemap-fr.xml", ""]
     (SITE / "robots.txt").write_text(nl.join(parts), encoding="utf-8")
 
     today = time.strftime("%Y-%m-%d")
@@ -812,14 +814,19 @@ def minify_asset(src: Path, dst: Path) -> None:
 
 
 def precompress(site: Path) -> None:
-    """为文本产物预生成同名 .gz（nginx gzip_static 直出，动态压缩的 CPU 全免）。
-    只处理 assets/ 与根目录数据/入口文件，不碰 HTML（HTML 走 no-cache + 304，
-    全量传输只在发布后第一次发生）与 site/images/（预览模式的图片副本）。
+    """为全部文本产物（含 HTML）预生成同名 .gz，nginx gzip_static 直出。
+    覆盖 HTML / CSS / JS / JSON / XML / TXT / SVG；HTML 仍保持 no-cache + 304，
+    但发布后首次抓取和每次未命中缓存时无需 Nginx 现场压缩，降低 CPU 与 TTFB。
     mtime=0 保证同样内容产出字节级相同的 .gz，rsync/未变化文件可跳过上传。"""
-    targets = [p for p in (site / "assets").glob("*")
-               if p.is_file() and p.suffix in {".js", ".css"}]
-    targets += [p for p in site.glob("*")
-                if p.is_file() and p.suffix in {".txt", ".xml", ".json"}]
+    text_suffixes = {".html", ".css", ".js", ".json", ".xml", ".txt", ".svg", ".webmanifest"}
+    # 清理已删除源文件遗留的孤儿 .gz，避免 gzip_static 命中旧内容
+    for gz in site.rglob("*.gz"):
+        if gz.is_file() and not gz.with_name(gz.name[:-3]).is_file():
+            gz.unlink()
+    targets = sorted(
+        p for p in site.rglob("*")
+        if p.is_file() and p.suffix.lower() in text_suffixes
+    )
     n = 0
     for p in targets:
         raw = p.read_bytes()
@@ -828,7 +835,7 @@ def precompress(site: Path) -> None:
             with gzip.GzipFile(fileobj=fh, mode="wb", compresslevel=6, mtime=0) as gz:
                 gz.write(raw)
         n += 1
-    print(f"· 预压缩 {n} 个文本文件 → 同名 .gz（nginx gzip_static 直出）")
+    print(f"· 预压缩 {n} 个文本文件（含 HTML）→ 同名 .gz（nginx gzip_static 直出）")
 
 
 def verify_build(items: list[dict]) -> bool:
