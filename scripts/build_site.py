@@ -107,20 +107,6 @@ def build_sources(cfg: dict, preview: bool = False, origin: bool = False) -> lis
     return sources
 
 
-def haystack(item: dict) -> str:
-    parts = [
-        item.get("id", ""),
-        item.get("doi") or "",
-        str(item.get("added") or ""),
-        " ".join(item.get("scope") or []), " ".join(item.get("style") or []),
-    ]
-    # 主色 hex 也进全文索引：文本框直接输 1F4E79 这类色号也能搜到
-    hexes = [str(c.get("hex", "")).lstrip("#") for c in (item.get("colors") or [])]
-    if hexes:
-        parts.append(" ".join(hexes))
-    return " ".join(parts).lower()
-
-
 CSS = (ASSETS_SRC / "style.css").read_text(encoding="utf-8")
 
 JS = (ASSETS_SRC / "gallery.js").read_text(encoding="utf-8")
@@ -1163,7 +1149,8 @@ def main() -> int:
         encoding="utf-8")
 
     # 全量元数据：首页网格与全站搜索浮层共用这一份数据（详情页没有内嵌数据，
-    # 靠它实现跨页搜索）。se = 检索 haystack，构建期算好免去 JS 重复拼接。
+    # 靠它实现跨页搜索）。检索 haystack 不再写盘，由 gallery.js 在客户端用 id/DOI/
+    # 日期/标签/主色 hex 现拼（与旧 haystack 字段顺序一致），避免下发重复文本。
     # fu = 原图相对路径（色彩实验页做像素级取色/替换需要 full 原图，缩略图不够）。
     data = [{
         "id": it["id"],
@@ -1176,7 +1163,6 @@ def main() -> int:
         "st": it.get("style") or [],
         "doi": it.get("doi") or "",
         "sub": " · ".join(all_tags(it)),
-        "se": haystack(it),
         # cs = 主色 [[hex无#, 占比], ...]，颜色筛选（容差匹配 + 相近排序）在客户端做；
         # 只收 6 位 hex，脏数据进 JS 会让 parseInt 产出 NaN（静默失效）
         "cs": [[h, c.get("pct", 0)]

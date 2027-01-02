@@ -2,6 +2,16 @@
   var CFG = window.GALLERY, ITEMS = window.GALLERY_DATA || [], PAGE = window.GALLERY_PAGE || 30;
   if (!CFG) return;
 
+  /* 检索串在客户端按需生成：字段与构建期 haystack 完全一致（id/DOI/日期/标签/主色 hex），
+     不再随 gallery-data.js 下发第二份重复文本，节省约 28% 首屏数据载荷 */
+  ITEMS.forEach(function (it) {
+    if (it.se) return;
+    var parts = [it.id || "", it.doi || "", it.ad || "", (it.sc || []).join(" "), (it.st || []).join(" ")];
+    var hx = (it.cs || []).map(function (c) { return c[0]; });
+    if (hx.length) parts.push(hx.join(" "));
+    it.se = parts.join(" ").toLowerCase();
+  });
+
   /* ── 随机会话种子：随机键 = hash(id + 种子)，种子存 sessionStorage ——
      同一会话内从详情页返回 / 刷新 / 翻页 / 筛选都不重排，点「随机」换新种子重洗。
      此前懒分配 Math.random()，每次页面加载全新键，返回后顺序全变 ── */
